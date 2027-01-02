@@ -5526,6 +5526,23 @@
    "done_when": "Host harness ALL OK (corners continuous, 45-degree diagonal, constant world speed, no sideways jump), test_domino2.js and test_domino2_editor.js pass, generators --check pass, PSX disc builds, pcsx_rearmed trace of stage 1 with LEFT held shows a continuous diagonal corner with no jump; README, session log, knowledge entry and task board updated; commit and push main.",
    "suggest": "freebuff",
    "depends": []
+  },
+  {
+   "id": "WP-7.217",
+   "phase": 7,
+   "area": "Mr. Domino 2 (PSX): smooth rounded loop tracks and no-skip laying (45th build)",
+   "title": "Mr. Domino 2 (PSX): smooth rounded loop tracks and no-skip laying (45th build)",
+   "consoles": [
+    "psx"
+   ],
+   "symptom": "Owner: every other original track is basically a circle; the path must be clear, turns must be smooth and seamless with no flash and no sudden direction change, and holding lay while running must put a domino on every tile with no skips.",
+   "status": "done",
+   "owner": "freebuff",
+   "updated": "2027-01-02",
+   "notes": "Done by freebuff. tools/gen_routes.py builds rounded loop tracks (rounded_rect r 1640/1183/1183/717/1649/708/717/717, stage 3 rounded rect [-3000,-2000,3000,2000] r=500 start_x=-1000 (19200); lengths 14400/15200/19200/16800/20000/20000/6400/7200/6400/7200); STOCKROOM DETOUR straight 4800 and SHELF CLIMB/SAND RAMP/FOOTBRIDGE 45-degree bevels with fillet 500 (3456/4512/4320); all loop s positions and branch tiles/tricks/heights scaled. make_track.py and editor/model.js skip branch poly_corners for fillets; closed resample uses equal arc spacing with n nearest multiple of 25 (n*32 multiple of 100). src/main.c board_cell_r returns the curved track point, draw_board_cell/board_quad draw curved quads, draw_board/rule zone/green dominoes/pads/tiles/draw_dir_arrow follow the curve, open branch boards tile s=0..<L plus draw_board_span end cap and draw before main loop so main cells own fork/join, room_flash/room_q/lay_cool removed, lay throttle removed (one domino per 100-unit cell, dedupe by cell). Host 13e/13f/13g rewritten for rounded tracks, smooth turns, curved hint/bump, smooth room-boundary camera and branch end cells/board end coverage; 13h added for fast lay no skips; editor 4b and default loop 16000 updated. Build exit 0; host 744 pass 0 fail ALL OK; test_domino2.js 750/0; test_domino2_editor.js 141/0; test_tasks 36/0; test_knowledge 41/0; test_docs 86/0; gen_routes/make_track/gen_camera/stage_data/make_editor_data --check pass. pcsx_rearmed final disc: Quick Mart frames 1500..3300 s=487..3832; screenshots 2400/2700/2900/3000/3300 saved, viewed 2400/3000 show wood and checkerboard cells curving with the path, arrow along the turn, no white flash; UP+lay fast from frame 1420 RAM samples 1600..2080 show dominoes in cells 300..3000 contiguous, 0 skipped cells. Disc: bin 388,806,768 B md5 02bcfee2d15ad8d7058b49ead2d59d5d; cue 347 B md5 8c030221c7a85faecc17dbf69b1aba9b; mrdom2.exe 976,896 B md5 f2e2c827f496012a21efe7c68ed8d7a6; zip 337,497,205 B md5 a2566c48ebd8eed9cc125e81805d6dbe at https://gofile.io/d/bdgAXcOd. NOT VERIFIED: real PSX/RG DS Plus hardware, stages 2-8 (including the new stage 3 rounded loop) and branches in the emulator, audio by ear.",
+   "done_when": "Host harness ALL OK (rounded cells, smooth turns, no-skip laying), engine and editor tests pass, generators --check pass, PSX disc builds, stage 3 Diner loop is a rounded rect and open branch boards cover fork to join; pcsx_rearmed shows rounded Quick Mart turn and consecutive laid cells at fast speed; README, session log, knowledge entry and task board updated; commit and push main.",
+   "suggest": "freebuff",
+   "depends": []
   }
  ]
 }

@@ -11,30 +11,15 @@ window.DOMINO_EDITOR_STAGES = [
   "track": "T1",
   "demo": true,
   "loop": {
-   "kind": "waypoints",
-   "points": [
-    [
-     -1000,
-     1900
-    ],
-    [
-     2400,
-     1900
-    ],
-    [
-     2400,
-     -1900
-    ],
-    [
-     -2400,
-     -1900
-    ],
-    [
-     -2400,
-     1900
-    ]
+   "kind": "rounded_rect",
+   "rect": [
+    -2400,
+    -1900,
+    2400,
+    1900
    ],
-   "fillet": 0,
+   "r": 1640,
+   "start_x": 0,
    "lane": 220,
    "heights": {
     "mode": "const",
@@ -64,7 +49,7 @@ window.DOMINO_EDITOR_STAGES = [
   },
   "scenery": [
    {
-    "x": -840,
+    "x": 160,
     "y": 0,
     "z": 1402,
     "model": 2,
@@ -72,7 +57,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -520,
+    "x": 479,
     "y": 0,
     "z": 1362,
     "model": 4,
@@ -80,111 +65,159 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -200,
+    "x": 780,
     "y": 0,
     "z": 1322,
     "model": 7,
-    "angle": 180,
+    "angle": 182,
     "variant": 0
    },
    {
-    "x": 120,
+    "x": 976,
     "y": 0,
-    "z": 1282,
+    "z": 1259,
     "model": 5,
-    "angle": 180,
+    "angle": 193,
     "variant": 0
    },
    {
-    "x": 440,
+    "x": 1235,
     "y": 0,
-    "z": 1452,
+    "z": 1354,
     "model": 8,
-    "angle": 180,
+    "angle": 204,
     "variant": 0
    },
    {
-    "x": 760,
+    "x": 1415,
     "y": 0,
-    "z": 1412,
+    "z": 1208,
     "model": 9,
-    "angle": 180,
+    "angle": 215,
     "variant": 0
    },
    {
-    "x": 1080,
+    "x": 1557,
     "y": 0,
-    "z": 1373,
+    "z": 1036,
     "model": 3,
-    "angle": 180,
+    "angle": 227,
     "variant": 0
    },
    {
-    "x": 1400,
+    "x": 1659,
     "y": 0,
-    "z": 1333,
+    "z": 846,
     "model": 6,
-    "angle": 180,
+    "angle": 238,
     "variant": 0
    },
    {
-    "x": 1720,
+    "x": 1718,
     "y": 0,
-    "z": 1293,
+    "z": 646,
     "model": 17,
-    "angle": 180,
+    "angle": 249,
     "variant": 0
    },
    {
-    "x": 1962,
+    "x": 1942,
     "y": 0,
-    "z": 1374,
-    "model": 19,
-    "angle": 180,
+    "z": 483,
+    "model": 18,
+    "angle": 260,
     "variant": 0
    },
    {
-    "x": 1803,
+    "x": 1764,
     "y": 0,
-    "z": 980,
+    "z": -543,
     "model": 4,
-    "angle": 270,
+    "angle": 287,
     "variant": 0
    },
    {
-    "x": 1763,
+    "x": 1655,
     "y": 0,
-    "z": 660,
+    "z": -713,
     "model": 7,
-    "angle": 270,
+    "angle": 298,
     "variant": 0
    },
    {
-    "x": 1814,
+    "x": 1683,
     "y": 0,
-    "z": -620,
-    "model": 3,
-    "angle": 270,
+    "z": -985,
+    "model": 5,
+    "angle": 309,
     "variant": 0
    },
    {
-    "x": 1774,
+    "x": 1499,
     "y": 0,
-    "z": -940,
-    "model": 6,
-    "angle": 270,
+    "z": -1119,
+    "model": 8,
+    "angle": 320,
     "variant": 0
    },
    {
-    "x": 1944,
+    "x": 1300,
+    "y": 0,
+    "z": -1211,
+    "model": 9,
+    "angle": 331,
+    "variant": 0
+   },
+   {
+    "x": 1093,
     "y": 0,
     "z": -1260,
-    "model": 17,
-    "angle": 270,
+    "model": 3,
+    "angle": 342,
     "variant": 0
    },
    {
-    "x": 1760,
+    "x": 889,
+    "y": 0,
+    "z": -1266,
+    "model": 6,
+    "angle": 354,
+    "variant": 0
+   },
+   {
+    "x": 639,
+    "y": 0,
+    "z": -1444,
+    "model": 17,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 320,
+    "y": 0,
+    "z": -1404,
+    "model": 18,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 0,
+    "y": 0,
+    "z": -1364,
+    "model": 19,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -320,
+    "y": 0,
+    "z": -1324,
+    "model": 20,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -639,
     "y": 0,
     "z": -1284,
     "model": 2,
@@ -192,159 +225,143 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1440,
+    "x": -900,
     "y": 0,
-    "z": -1454,
+    "z": -1446,
     "model": 4,
-    "angle": 0,
+    "angle": 8,
     "variant": 0
    },
    {
-    "x": 1120,
+    "x": -1115,
     "y": 0,
-    "z": -1415,
+    "z": -1359,
     "model": 7,
-    "angle": 0,
+    "angle": 19,
     "variant": 0
    },
    {
-    "x": 800,
+    "x": -1301,
     "y": 0,
-    "z": -1375,
+    "z": -1235,
     "model": 5,
-    "angle": 0,
+    "angle": 30,
     "variant": 0
    },
    {
-    "x": 480,
+    "x": -1453,
     "y": 0,
-    "z": -1335,
+    "z": -1081,
     "model": 8,
-    "angle": 0,
+    "angle": 41,
     "variant": 0
    },
    {
-    "x": 160,
+    "x": -1568,
     "y": 0,
-    "z": -1295,
+    "z": -907,
     "model": 9,
-    "angle": 0,
+    "angle": 52,
+    "variant": 0
+   },
+   {
+    "x": -1830,
+    "y": 0,
+    "z": -815,
+    "model": 3,
+    "angle": 63,
+    "variant": 0
+   },
+   {
+    "x": -1878,
+    "y": 0,
+    "z": -586,
+    "model": 6,
+    "angle": 75,
+    "variant": 0
+   },
+   {
+    "x": -1815,
+    "y": 0,
+    "z": 428,
+    "model": 19,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": -1854,
+    "y": 0,
+    "z": 689,
+    "model": 2,
+    "angle": 112,
+    "variant": 0
+   },
+   {
+    "x": -1717,
+    "y": 0,
+    "z": 871,
+    "model": 4,
+    "angle": 123,
+    "variant": 0
+   },
+   {
+    "x": -1552,
+    "y": 0,
+    "z": 1017,
+    "model": 7,
+    "angle": 135,
+    "variant": 0
+   },
+   {
+    "x": -1368,
+    "y": 0,
+    "z": 1123,
+    "model": 5,
+    "angle": 146,
+    "variant": 0
+   },
+   {
+    "x": -1174,
+    "y": 0,
+    "z": 1188,
+    "model": 8,
+    "angle": 157,
+    "variant": 0
+   },
+   {
+    "x": -1022,
+    "y": 0,
+    "z": 1417,
+    "model": 9,
+    "angle": 168,
+    "variant": 0
+   },
+   {
+    "x": -792,
+    "y": 0,
+    "z": 1406,
+    "model": 3,
+    "angle": 179,
+    "variant": 0
+   },
+   {
+    "x": -479,
+    "y": 0,
+    "z": 1366,
+    "model": 6,
+    "angle": 180,
     "variant": 0
    },
    {
     "x": -160,
     "y": 0,
-    "z": -1465,
-    "model": 3,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -480,
-    "y": 0,
-    "z": -1425,
-    "model": 6,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -800,
-    "y": 0,
-    "z": -1385,
+    "z": 1326,
     "model": 17,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -1120,
-    "y": 0,
-    "z": -1345,
-    "model": 18,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -1440,
-    "y": 0,
-    "z": -1305,
-    "model": 19,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -1760,
-    "y": 0,
-    "z": -1265,
-    "model": 20,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -1776,
-    "y": 0,
-    "z": -940,
-    "model": 8,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -1946,
-    "y": 0,
-    "z": -620,
-    "model": 9,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -1786,
-    "y": 0,
-    "z": 660,
-    "model": 18,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -1957,
-    "y": 0,
-    "z": 980,
-    "model": 19,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -1917,
-    "y": 0,
-    "z": 1300,
-    "model": 20,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -1720,
-    "y": 0,
-    "z": 1467,
-    "model": 5,
     "angle": 180,
     "variant": 0
    },
    {
-    "x": -1400,
-    "y": 0,
-    "z": 1427,
-    "model": 8,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -1080,
-    "y": 0,
-    "z": 1387,
-    "model": 9,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -616,
+    "x": 384,
     "y": 0,
     "z": 2398,
     "model": 2,
@@ -352,119 +369,119 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -136,
+    "x": 897,
     "y": 0,
-    "z": 2368,
+    "z": 2363,
     "model": 4,
-    "angle": 0,
+    "angle": 4,
     "variant": 0
    },
    {
-    "x": 344,
+    "x": 1487,
     "y": 0,
-    "z": 2338,
+    "z": 2207,
     "model": 7,
-    "angle": 0,
+    "angle": 21,
     "variant": 0
    },
    {
-    "x": 824,
+    "x": 2084,
     "y": 0,
-    "z": 2448,
+    "z": 2002,
     "model": 8,
-    "angle": 0,
+    "angle": 38,
     "variant": 0
    },
    {
-    "x": 1304,
+    "x": 2505,
     "y": 0,
-    "z": 2418,
+    "z": 1529,
     "model": 17,
-    "angle": 0,
+    "angle": 54,
     "variant": 0
    },
    {
-    "x": 1784,
+    "x": 2768,
     "y": 0,
-    "z": 2388,
+    "z": 962,
     "model": 18,
-    "angle": 0,
+    "angle": 71,
     "variant": 0
    },
    {
-    "x": 2264,
+    "x": 2855,
     "y": 0,
-    "z": 2357,
+    "z": 352,
     "model": 2,
-    "angle": 0,
+    "angle": 88,
     "variant": 0
    },
    {
     "x": 2967,
     "y": 0,
-    "z": 1556,
+    "z": -144,
     "model": 4,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": 2937,
+    "x": 2883,
     "y": 0,
-    "z": 1076,
+    "z": -744,
     "model": 7,
-    "angle": 90,
+    "angle": 103,
     "variant": 0
    },
    {
-    "x": 2907,
+    "x": 2627,
     "y": 0,
-    "z": 596,
+    "z": -1320,
     "model": 8,
-    "angle": 90,
+    "angle": 120,
     "variant": 0
    },
    {
-    "x": 2877,
+    "x": 2222,
     "y": 0,
-    "z": 116,
+    "z": -1791,
     "model": 17,
-    "angle": 90,
+    "angle": 137,
     "variant": 0
    },
    {
-    "x": 2847,
+    "x": 1705,
     "y": 0,
-    "z": -364,
+    "z": -2121,
     "model": 18,
-    "angle": 90,
+    "angle": 154,
     "variant": 0
    },
    {
-    "x": 2957,
+    "x": 1148,
     "y": 0,
-    "z": -844,
+    "z": -2422,
     "model": 2,
-    "angle": 90,
+    "angle": 170,
     "variant": 0
    },
    {
-    "x": 2927,
+    "x": 575,
     "y": 0,
-    "z": -1324,
+    "z": -2427,
     "model": 4,
-    "angle": 90,
+    "angle": 180,
     "variant": 0
    },
    {
-    "x": 2897,
+    "x": 96,
     "y": 0,
-    "z": -1804,
+    "z": -2397,
     "model": 7,
-    "angle": 90,
+    "angle": 180,
     "variant": 0
    },
    {
-    "x": 2016,
+    "x": -384,
     "y": 0,
     "z": -2367,
     "model": 8,
@@ -472,211 +489,155 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1536,
+    "x": -895,
     "y": 0,
-    "z": -2336,
+    "z": -2332,
     "model": 17,
-    "angle": 180,
+    "angle": 184,
     "variant": 0
    },
    {
-    "x": 1056,
+    "x": -1525,
     "y": 0,
-    "z": -2446,
+    "z": -2308,
     "model": 18,
-    "angle": 180,
+    "angle": 201,
     "variant": 0
    },
    {
-    "x": 576,
+    "x": -2065,
     "y": 0,
-    "z": -2416,
+    "z": -1977,
     "model": 2,
-    "angle": 180,
+    "angle": 218,
     "variant": 0
    },
    {
-    "x": 96,
+    "x": -2480,
     "y": 0,
-    "z": -2386,
+    "z": -1510,
     "model": 4,
-    "angle": 180,
+    "angle": 234,
     "variant": 0
    },
    {
-    "x": -384,
+    "x": -2739,
     "y": 0,
-    "z": -2356,
+    "z": -952,
     "model": 7,
-    "angle": 180,
+    "angle": 251,
     "variant": 0
    },
    {
-    "x": -864,
+    "x": -2964,
     "y": 0,
-    "z": -2466,
+    "z": -356,
     "model": 8,
-    "angle": 180,
+    "angle": 268,
     "variant": 0
    },
    {
-    "x": -1344,
+    "x": -2936,
     "y": 0,
-    "z": -2436,
+    "z": 144,
     "model": 17,
-    "angle": 180,
+    "angle": 270,
     "variant": 0
    },
    {
-    "x": -1824,
+    "x": -2852,
     "y": 0,
-    "z": -2406,
+    "z": 736,
     "model": 18,
-    "angle": 180,
+    "angle": 283,
     "variant": 0
    },
    {
-    "x": -2304,
+    "x": -2600,
     "y": 0,
-    "z": -2376,
+    "z": 1304,
     "model": 2,
-    "angle": 180,
+    "angle": 300,
     "variant": 0
    },
    {
-    "x": -2846,
+    "x": -2200,
     "y": 0,
-    "z": -1516,
+    "z": 1768,
     "model": 4,
-    "angle": 270,
+    "angle": 317,
     "variant": 0
    },
    {
-    "x": -2955,
+    "x": -1754,
     "y": 0,
-    "z": -1036,
+    "z": 2218,
     "model": 7,
-    "angle": 270,
+    "angle": 334,
     "variant": 0
    },
    {
-    "x": -2925,
+    "x": -1142,
     "y": 0,
-    "z": -556,
+    "z": 2391,
     "model": 8,
-    "angle": 270,
+    "angle": 350,
     "variant": 0
    },
    {
-    "x": -2895,
+    "x": -575,
     "y": 0,
-    "z": -76,
-    "model": 17,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -2865,
-    "y": 0,
-    "z": 404,
-    "model": 18,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -2835,
-    "y": 0,
-    "z": 884,
-    "model": 2,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -2945,
-    "y": 0,
-    "z": 1364,
-    "model": 4,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -2915,
-    "y": 0,
-    "z": 1844,
-    "model": 7,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -1976,
-    "y": 0,
-    "z": 2385,
-    "model": 8,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -1496,
-    "y": 0,
-    "z": 2355,
+    "z": 2395,
     "model": 17,
     "angle": 0,
     "variant": 0
    },
    {
-    "x": -1016,
+    "x": -96,
     "y": 0,
-    "z": 2465,
+    "z": 2365,
     "model": 18,
     "angle": 0,
     "variant": 0
    },
    {
-    "x": 1970,
+    "x": 1723,
     "y": 0,
-    "z": 504,
-    "model": 5,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 1732,
-    "y": 0,
-    "z": 491,
+    "z": 507,
     "model": 20,
-    "angle": 0,
+    "angle": 359,
     "variant": 0
    },
    {
-    "x": 1539,
+    "x": 1531,
     "y": 0,
-    "z": 425,
+    "z": 437,
     "model": 5,
-    "angle": 0,
+    "angle": 359,
     "variant": 0
    },
    {
-    "x": 1348,
+    "x": 1339,
     "y": 0,
-    "z": 498,
+    "z": 507,
     "model": 9,
-    "angle": 0,
+    "angle": 359,
     "variant": 0
    },
    {
-    "x": 1155,
+    "x": 1147,
     "y": 0,
-    "z": 432,
+    "z": 437,
     "model": 7,
-    "angle": 0,
+    "angle": 359,
     "variant": 0
    },
    {
-    "x": 964,
+    "x": 955,
     "y": 0,
-    "z": 505,
+    "z": 506,
     "model": 20,
-    "angle": 0,
+    "angle": 359,
     "variant": 0
    },
    {
@@ -752,55 +713,47 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -964,
+    "x": -966,
     "y": 0,
     "z": 525,
     "model": 9,
-    "angle": 0,
+    "angle": 359,
     "variant": 0
    },
    {
-    "x": -1156,
+    "x": -1157,
     "y": 0,
     "z": 455,
     "model": 7,
-    "angle": 0,
+    "angle": 359,
     "variant": 0
    },
    {
-    "x": -1348,
+    "x": -1350,
     "y": 0,
-    "z": 526,
+    "z": 525,
     "model": 20,
-    "angle": 0,
+    "angle": 359,
     "variant": 0
    },
    {
-    "x": -1540,
+    "x": -1541,
     "y": 0,
-    "z": 456,
+    "z": 455,
     "model": 5,
-    "angle": 0,
+    "angle": 359,
     "variant": 0
    },
    {
-    "x": -1732,
+    "x": -1734,
     "y": 0,
-    "z": 527,
+    "z": 524,
     "model": 9,
-    "angle": 0,
+    "angle": 359,
     "variant": 0
    },
    {
-    "x": -1924,
-    "y": 0,
-    "z": 457,
-    "model": 7,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -700,
+    "x": 300,
     "y": 0,
     "z": 1600,
     "model": 7,
@@ -808,26 +761,10 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -300,
+    "x": 700,
     "y": 0,
     "z": 1600,
     "model": 8,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 100,
-    "y": 0,
-    "z": 1600,
-    "model": 9,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 500,
-    "y": 0,
-    "z": 1600,
-    "model": 7,
     "angle": 180,
     "variant": 0
    },
@@ -835,63 +772,55 @@ window.DOMINO_EDITOR_STAGES = [
     "x": 1000,
     "y": 0,
     "z": 1600,
-    "model": 8,
-    "angle": 180,
+    "model": 9,
+    "angle": 193,
     "variant": 0
    },
    {
     "x": 1400,
     "y": 0,
-    "z": 1600,
-    "model": 9,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 1800,
-    "y": 0,
-    "z": 1600,
+    "z": 1500,
     "model": 7,
-    "angle": 180,
+    "angle": 208,
     "variant": 0
    },
    {
-    "x": 2200,
-    "y": 0,
-    "z": 1600,
-    "model": 8,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 2100,
+    "x": 1600,
     "y": 0,
     "z": 1300,
-    "model": 7,
-    "angle": 270,
+    "model": 8,
+    "angle": 222,
     "variant": 0
    },
    {
-    "x": 2100,
+    "x": 1900,
     "y": 0,
-    "z": 900,
-    "model": 8,
-    "angle": 270,
+    "z": 1000,
+    "model": 9,
+    "angle": 237,
+    "variant": 0
+   },
+   {
+    "x": 2000,
+    "y": 0,
+    "z": 700,
+    "model": 7,
+    "angle": 251,
     "variant": 0
    },
    {
     "x": 2100,
     "y": 0,
     "z": 400,
-    "model": 9,
-    "angle": 270,
+    "model": 8,
+    "angle": 266,
     "variant": 0
    },
    {
     "x": 2100,
     "y": 0,
     "z": 0,
-    "model": 7,
+    "model": 9,
     "angle": 270,
     "variant": 0
    },
@@ -899,48 +828,40 @@ window.DOMINO_EDITOR_STAGES = [
     "x": 2100,
     "y": 0,
     "z": -400,
-    "model": 8,
-    "angle": 270,
+    "model": 7,
+    "angle": 277,
     "variant": 0
    },
    {
-    "x": 2100,
+    "x": 2000,
     "y": 0,
-    "z": -800,
+    "z": -700,
+    "model": 8,
+    "angle": 291,
+    "variant": 0
+   },
+   {
+    "x": 1900,
+    "y": 0,
+    "z": -1000,
     "model": 9,
-    "angle": 270,
+    "angle": 306,
     "variant": 0
    },
    {
-    "x": 2100,
+    "x": 1600,
     "y": 0,
-    "z": -1200,
+    "z": -1300,
     "model": 7,
-    "angle": 270,
+    "angle": 320,
     "variant": 0
    },
    {
-    "x": 2100,
+    "x": 1300,
     "y": 0,
-    "z": -1600,
+    "z": -1500,
     "model": 8,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 1800,
-    "y": 0,
-    "z": -1600,
-    "model": 7,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 1400,
-    "y": 0,
-    "z": -1600,
-    "model": 8,
-    "angle": 0,
+    "angle": 335,
     "variant": 0
    },
    {
@@ -948,11 +869,11 @@ window.DOMINO_EDITOR_STAGES = [
     "y": 0,
     "z": -1600,
     "model": 9,
-    "angle": 0,
+    "angle": 349,
     "variant": 0
    },
    {
-    "x": 600,
+    "x": 700,
     "y": 0,
     "z": -1600,
     "model": 7,
@@ -960,7 +881,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 200,
+    "x": 300,
     "y": 0,
     "z": -1600,
     "model": 8,
@@ -968,7 +889,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -300,
+    "x": -200,
     "y": 0,
     "z": -1600,
     "model": 9,
@@ -976,7 +897,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -700,
+    "x": -600,
     "y": 0,
     "z": -1600,
     "model": 7,
@@ -984,107 +905,171 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -1100,
+    "x": -900,
     "y": 0,
     "z": -1600,
     "model": 8,
-    "angle": 0,
+    "angle": 9,
     "variant": 0
    },
    {
-    "x": -1500,
+    "x": -1300,
     "y": 0,
-    "z": -1600,
+    "z": -1500,
     "model": 9,
-    "angle": 0,
+    "angle": 23,
+    "variant": 0
+   },
+   {
+    "x": -1600,
+    "y": 0,
+    "z": -1300,
+    "model": 7,
+    "angle": 38,
+    "variant": 0
+   },
+   {
+    "x": -1800,
+    "y": 0,
+    "z": -1100,
+    "model": 8,
+    "angle": 52,
+    "variant": 0
+   },
+   {
+    "x": -2000,
+    "y": 0,
+    "z": -800,
+    "model": 9,
+    "angle": 67,
+    "variant": 0
+   },
+   {
+    "x": -2100,
+    "y": 0,
+    "z": -500,
+    "model": 7,
+    "angle": 81,
+    "variant": 0
+   },
+   {
+    "x": -2100,
+    "y": 0,
+    "z": -100,
+    "model": 8,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": -2100,
+    "y": 0,
+    "z": 300,
+    "model": 9,
+    "angle": 92,
+    "variant": 0
+   },
+   {
+    "x": -2000,
+    "y": 0,
+    "z": 600,
+    "model": 7,
+    "angle": 107,
     "variant": 0
    },
    {
     "x": -1900,
     "y": 0,
-    "z": -1600,
-    "model": 7,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -2300,
-    "y": 0,
-    "z": -1600,
-    "model": 8,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -2100,
-    "y": 0,
-    "z": -1500,
-    "model": 9,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -2100,
-    "y": 0,
-    "z": -1100,
-    "model": 7,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -2100,
-    "y": 0,
-    "z": -700,
-    "model": 8,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -2100,
-    "y": 0,
-    "z": -300,
-    "model": 9,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -2100,
-    "y": 0,
-    "z": 100,
-    "model": 7,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -2100,
-    "y": 0,
-    "z": 500,
-    "model": 8,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -2100,
-    "y": 0,
     "z": 900,
-    "model": 9,
-    "angle": 90,
+    "model": 8,
+    "angle": 121,
     "variant": 0
    },
    {
-    "x": -2100,
+    "x": -1700,
+    "y": 0,
+    "z": 1200,
+    "model": 9,
+    "angle": 136,
+    "variant": 0
+   },
+   {
+    "x": -1400,
     "y": 0,
     "z": 1400,
     "model": 7,
-    "angle": 90,
+    "angle": 150,
     "variant": 0
    },
    {
-    "x": -2100,
+    "x": -800,
     "y": 0,
-    "z": 1800,
+    "z": 1600,
+    "model": 9,
+    "angle": 179,
+    "variant": 0
+   },
+   {
+    "x": -400,
+    "y": 0,
+    "z": 1600,
+    "model": 7,
+    "angle": 180,
+    "variant": 0
+   },
+   {
+    "x": 400,
+    "y": 0,
+    "z": 2200,
+    "model": 7,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 800,
+    "y": 0,
+    "z": 2200,
     "model": 8,
-    "angle": 90,
+    "angle": 2,
+    "variant": 0
+   },
+   {
+    "x": 1300,
+    "y": 0,
+    "z": 2100,
+    "model": 9,
+    "angle": 16,
+    "variant": 0
+   },
+   {
+    "x": 1700,
+    "y": 0,
+    "z": 1900,
+    "model": 7,
+    "angle": 31,
+    "variant": 0
+   },
+   {
+    "x": 2100,
+    "y": 0,
+    "z": 1600,
+    "model": 8,
+    "angle": 45,
+    "variant": 0
+   },
+   {
+    "x": 2400,
+    "y": 0,
+    "z": 1200,
+    "model": 9,
+    "angle": 60,
+    "variant": 0
+   },
+   {
+    "x": 2600,
+    "y": 0,
+    "z": 800,
+    "model": 7,
+    "angle": 75,
     "variant": 0
    }
   ],
@@ -1092,7 +1077,7 @@ window.DOMINO_EDITOR_STAGES = [
   "tricks": [
    {
     "name": "SODA TOWER",
-    "s": 2016,
+    "s": 1700,
     "lat": 0,
     "prop": 10,
     "refund": 24,
@@ -1112,7 +1097,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "REGISTER JACKPOT",
-    "s": 4064,
+    "s": 3400,
     "lat": 90,
     "prop": 11,
     "refund": 28,
@@ -1132,7 +1117,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "CART RUN",
-    "s": 12192,
+    "s": 10200,
     "lat": 40,
     "prop": 12,
     "refund": 32,
@@ -1152,7 +1137,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "SLUSHIE GEYSER",
-    "s": 14240,
+    "s": 11900,
     "lat": -40,
     "prop": 13,
     "refund": 24,
@@ -1172,7 +1157,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "FIREWORKS",
-    "s": 10176,
+    "s": 8500,
     "lat": -70,
     "prop": 14,
     "refund": 28,
@@ -1192,7 +1177,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "ICE CREAM FREEZE",
-    "s": 6080,
+    "s": 5100,
     "lat": -90,
     "prop": 15,
     "refund": 20,
@@ -1212,7 +1197,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "BARCODE SCAN",
-    "s": 8128,
+    "s": 6800,
     "lat": 70,
     "prop": 16,
     "refund": 20,
@@ -1233,54 +1218,54 @@ window.DOMINO_EDITOR_STAGES = [
   ],
   "tiles": [
    {
-    "s": 992,
+    "s": 800,
     "lat": 0,
     "kind": "recover"
    },
    {
-    "s": 3040,
+    "s": 2500,
     "lat": 100,
     "kind": "recover"
    },
    {
-    "s": 5088,
+    "s": 4300,
     "lat": -100,
     "kind": "recover"
    },
    {
-    "s": 7104,
+    "s": 5900,
     "lat": 100,
     "kind": "reset"
    },
    {
-    "s": 9152,
+    "s": 7700,
     "lat": -100,
     "kind": "reset"
    },
    {
-    "s": 11168,
+    "s": 9300,
     "lat": 0,
     "kind": "accel"
    },
    {
-    "s": 13216,
+    "s": 11100,
     "lat": 100,
     "kind": "decel"
    },
    {
-    "s": 5400,
+    "s": 4500,
     "lat": 0,
     "kind": "hint"
    },
    {
-    "s": 11600,
+    "s": 9700,
     "lat": 0,
     "kind": "hint"
    }
   ],
   "intruder": {
-   "lo": 5700,
-   "hi": 7700,
+   "lo": 4800,
+   "hi": 6400,
    "lat": 100
   },
   "ranks": [
@@ -1369,7 +1354,7 @@ window.DOMINO_EDITOR_STAGES = [
     "tricks": [],
     "tiles": [
      {
-      "s": 2496,
+      "s": 2500,
       "lat": 0,
       "kind": "hint"
      }
@@ -1386,31 +1371,31 @@ window.DOMINO_EDITOR_STAGES = [
     170
    ],
    [
-    2152,
-    665,
-    645,
+    1800,
+    663,
+    643,
     32,
     32,
     165
    ],
    [
-    4304,
-    660,
+    3600,
+    659,
     640,
     32,
     31,
     160
    ],
    [
-    6456,
-    675,
-    575,
+    5400,
+    673,
+    573,
     32,
     26,
     90
    ],
    [
-    8608,
+    7200,
     690,
     510,
     32,
@@ -1418,25 +1403,25 @@ window.DOMINO_EDITOR_STAGES = [
     20
    ],
    [
-    10760,
-    695,
-    505,
+    9000,
+    693,
+    503,
     32,
     15,
     -42
    ],
    [
-    12912,
-    700,
-    500,
+    10800,
+    699,
+    499,
     31,
     8,
     -105
    ],
    [
-    15064,
-    685,
-    575,
+    12600,
+    683,
+    573,
     32,
     20,
     32
@@ -1445,8 +1430,8 @@ window.DOMINO_EDITOR_STAGES = [
   "story": "THE LINE RETURNS TO THE QUICK MART AFTER DARK.",
   "rule": {
    "kind": "freezer",
-   "s": 9600,
-   "len": 1600
+   "s": 8000,
+   "len": 1300
   }
  },
  {
@@ -1460,30 +1445,15 @@ window.DOMINO_EDITOR_STAGES = [
   "track": "T2",
   "demo": true,
   "loop": {
-   "kind": "waypoints",
-   "points": [
-    [
-     -1100,
-     1800
-    ],
-    [
-     2500,
-     1800
-    ],
-    [
-     2500,
-     -1800
-    ],
-    [
-     -2500,
-     -1800
-    ],
-    [
-     -2500,
-     1800
-    ]
+   "kind": "rounded_rect",
+   "rect": [
+    -2500,
+    -1800,
+    2500,
+    1800
    ],
-   "fillet": 0,
+   "r": 1183,
+   "start_x": -1100,
    "lane": 220,
    "heights": {
     "mode": "const",
@@ -1522,7 +1492,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -620,
+    "x": -621,
     "y": 0,
     "z": 1272,
     "model": 4,
@@ -1530,7 +1500,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -300,
+    "x": -302,
     "y": 0,
     "z": 1236,
     "model": 5,
@@ -1538,7 +1508,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 20,
+    "x": 18,
     "y": 0,
     "z": 1200,
     "model": 6,
@@ -1546,7 +1516,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 340,
+    "x": 337,
     "y": 0,
     "z": 1354,
     "model": 7,
@@ -1554,7 +1524,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 660,
+    "x": 656,
     "y": 0,
     "z": 1318,
     "model": 8,
@@ -1562,7 +1532,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 980,
+    "x": 976,
     "y": 0,
     "z": 1282,
     "model": 3,
@@ -1570,7 +1540,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1300,
+    "x": 1294,
     "y": 0,
     "z": 1246,
     "model": 9,
@@ -1578,25 +1548,49 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1620,
+    "x": 1457,
     "y": 0,
-    "z": 1210,
+    "z": 1193,
     "model": 2,
-    "angle": 180,
+    "angle": 195,
     "variant": 0
    },
    {
-    "x": 1940,
+    "x": 1684,
     "y": 0,
-    "z": 1364,
+    "z": 1267,
     "model": 4,
-    "angle": 180,
+    "angle": 211,
+    "variant": 0
+   },
+   {
+    "x": 1818,
+    "y": 0,
+    "z": 1121,
+    "model": 5,
+    "angle": 226,
+    "variant": 0
+   },
+   {
+    "x": 1902,
+    "y": 0,
+    "z": 952,
+    "model": 6,
+    "angle": 242,
+    "variant": 0
+   },
+   {
+    "x": 1935,
+    "y": 0,
+    "z": 776,
+    "model": 7,
+    "angle": 257,
     "variant": 0
    },
    {
     "x": 1919,
     "y": 0,
-    "z": 1080,
+    "z": 581,
     "model": 8,
     "angle": 270,
     "variant": 0
@@ -1604,7 +1598,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 1883,
     "y": 0,
-    "z": 760,
+    "z": 262,
     "model": 3,
     "angle": 270,
     "variant": 0
@@ -1612,7 +1606,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 2037,
     "y": 0,
-    "z": 440,
+    "z": -58,
     "model": 9,
     "angle": 270,
     "variant": 0
@@ -1620,53 +1614,53 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 2001,
     "y": 0,
-    "z": 120,
+    "z": -377,
     "model": 2,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": 1965,
+    "x": 1964,
     "y": 0,
-    "z": -200,
+    "z": -653,
     "model": 4,
-    "angle": 270,
+    "angle": 275,
     "variant": 0
    },
    {
-    "x": 1929,
+    "x": 1897,
     "y": 0,
-    "z": -520,
+    "z": -812,
     "model": 5,
-    "angle": 270,
+    "angle": 290,
     "variant": 0
    },
    {
-    "x": 1893,
+    "x": 1794,
     "y": 0,
-    "z": -840,
+    "z": -939,
     "model": 6,
-    "angle": 270,
+    "angle": 306,
     "variant": 0
    },
    {
-    "x": 2046,
+    "x": 1788,
     "y": 0,
-    "z": -1160,
+    "z": -1174,
     "model": 7,
-    "angle": 270,
+    "angle": 321,
     "variant": 0
    },
    {
-    "x": 1860,
+    "x": 1608,
     "y": 0,
-    "z": -1202,
-    "model": 2,
-    "angle": 0,
+    "z": -1246,
+    "model": 8,
+    "angle": 336,
     "variant": 0
    },
    {
-    "x": 1540,
+    "x": 541,
     "y": 0,
     "z": -1356,
     "model": 4,
@@ -1674,127 +1668,135 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -60,
+    "x": 222,
     "y": 0,
-    "z": -1365,
-    "model": 3,
+    "z": -1320,
+    "model": 5,
     "angle": 0,
     "variant": 0
    },
    {
-    "x": -380,
+    "x": -1523,
     "y": 0,
-    "z": -1329,
-    "model": 9,
-    "angle": 0,
+    "z": -1261,
+    "model": 2,
+    "angle": 19,
     "variant": 0
    },
    {
-    "x": -1660,
+    "x": -1666,
     "y": 0,
-    "z": -1185,
+    "z": -1153,
+    "model": 4,
+    "angle": 35,
+    "variant": 0
+   },
+   {
+    "x": -1769,
+    "y": 0,
+    "z": -1018,
+    "model": 5,
+    "angle": 50,
+    "variant": 0
+   },
+   {
+    "x": -1827,
+    "y": 0,
+    "z": -867,
     "model": 6,
-    "angle": 0,
+    "angle": 65,
     "variant": 0
    },
    {
-    "x": -1980,
+    "x": -2027,
     "y": 0,
-    "z": -1339,
+    "z": -747,
     "model": 7,
-    "angle": 0,
+    "angle": 81,
+    "variant": 0
+   },
+   {
+    "x": -2003,
+    "y": 0,
+    "z": -501,
+    "model": 8,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": -1967,
+    "y": 0,
+    "z": -182,
+    "model": 3,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": -1931,
+    "y": 0,
+    "z": 137,
+    "model": 9,
+    "angle": 90,
     "variant": 0
    },
    {
     "x": -1894,
     "y": 0,
-    "z": -1040,
+    "z": 457,
     "model": 2,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": -2048,
+    "x": -2043,
     "y": 0,
-    "z": -720,
+    "z": 709,
     "model": 4,
-    "angle": 90,
+    "angle": 98,
     "variant": 0
    },
    {
-    "x": -2012,
+    "x": -1959,
     "y": 0,
-    "z": -400,
+    "z": 885,
     "model": 5,
-    "angle": 90,
+    "angle": 114,
     "variant": 0
    },
    {
-    "x": -1976,
+    "x": -1836,
     "y": 0,
-    "z": -80,
+    "z": 1023,
     "model": 6,
-    "angle": 90,
+    "angle": 129,
     "variant": 0
    },
    {
-    "x": -1940,
+    "x": -1688,
     "y": 0,
-    "z": 240,
+    "z": 1117,
     "model": 7,
-    "angle": 90,
+    "angle": 145,
     "variant": 0
    },
    {
-    "x": -1904,
+    "x": -1529,
     "y": 0,
-    "z": 560,
+    "z": 1164,
     "model": 8,
-    "angle": 90,
+    "angle": 160,
     "variant": 0
    },
    {
-    "x": -2058,
+    "x": -1387,
     "y": 0,
-    "z": 880,
+    "z": 1355,
     "model": 3,
-    "angle": 90,
+    "angle": 176,
     "variant": 0
    },
    {
-    "x": -2022,
-    "y": 0,
-    "z": 1200,
-    "model": 9,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -1820,
-    "y": 0,
-    "z": 1367,
-    "model": 6,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -1500,
-    "y": 0,
-    "z": 1331,
-    "model": 7,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -1180,
-    "y": 0,
-    "z": 1295,
-    "model": 8,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -812,
+    "x": -813,
     "y": 0,
     "z": 2332,
     "model": 4,
@@ -1802,7 +1804,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -364,
+    "x": -366,
     "y": 0,
     "z": 2313,
     "model": 8,
@@ -1810,7 +1812,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 84,
+    "x": 82,
     "y": 0,
     "z": 2295,
     "model": 7,
@@ -1818,7 +1820,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 532,
+    "x": 529,
     "y": 0,
     "z": 2276,
     "model": 5,
@@ -1826,7 +1828,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 980,
+    "x": 976,
     "y": 0,
     "z": 2257,
     "model": 6,
@@ -1834,41 +1836,41 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1428,
+    "x": 1468,
     "y": 0,
-    "z": 2238,
+    "z": 2231,
     "model": 4,
-    "angle": 0,
+    "angle": 6,
     "variant": 0
    },
    {
-    "x": 1876,
+    "x": 2109,
     "y": 0,
-    "z": 2360,
+    "z": 2169,
     "model": 8,
-    "angle": 0,
+    "angle": 28,
     "variant": 0
    },
    {
-    "x": 2324,
+    "x": 2611,
     "y": 0,
-    "z": 2341,
+    "z": 1755,
     "model": 7,
-    "angle": 0,
+    "angle": 49,
     "variant": 0
    },
    {
-    "x": 3022,
+    "x": 2922,
     "y": 0,
-    "z": 1528,
+    "z": 1191,
     "model": 5,
-    "angle": 90,
+    "angle": 71,
     "variant": 0
    },
    {
     "x": 3003,
     "y": 0,
-    "z": 1080,
+    "z": 581,
     "model": 6,
     "angle": 90,
     "variant": 0
@@ -1876,7 +1878,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 2984,
     "y": 0,
-    "z": 632,
+    "z": 134,
     "model": 4,
     "angle": 90,
     "variant": 0
@@ -1884,45 +1886,45 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 2966,
     "y": 0,
-    "z": 184,
+    "z": -313,
     "model": 8,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": 2947,
+    "x": 2934,
     "y": 0,
-    "z": -264,
+    "z": -820,
     "model": 7,
-    "angle": 90,
+    "angle": 98,
     "variant": 0
    },
    {
-    "x": 3068,
+    "x": 2851,
     "y": 0,
-    "z": -712,
+    "z": -1462,
     "model": 5,
-    "angle": 90,
+    "angle": 119,
     "variant": 0
    },
    {
-    "x": 3049,
+    "x": 2419,
     "y": 0,
-    "z": -1160,
+    "z": -1954,
     "model": 6,
-    "angle": 90,
+    "angle": 141,
     "variant": 0
    },
    {
-    "x": 3031,
+    "x": 1843,
     "y": 0,
-    "z": -1608,
+    "z": -2248,
     "model": 4,
-    "angle": 90,
+    "angle": 163,
     "variant": 0
    },
    {
-    "x": 2244,
+    "x": 1244,
     "y": 0,
     "z": -2312,
     "model": 8,
@@ -1930,7 +1932,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1796,
+    "x": 797,
     "y": 0,
     "z": -2293,
     "model": 7,
@@ -1938,7 +1940,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1348,
+    "x": 350,
     "y": 0,
     "z": -2274,
     "model": 5,
@@ -1946,7 +1948,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 900,
+    "x": -98,
     "y": 0,
     "z": -2256,
     "model": 6,
@@ -1954,7 +1956,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 452,
+    "x": -545,
     "y": 0,
     "z": -2237,
     "model": 4,
@@ -1962,7 +1964,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 4,
+    "x": -992,
     "y": 0,
     "z": -2358,
     "model": 8,
@@ -1970,49 +1972,49 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -444,
+    "x": -1501,
     "y": 0,
-    "z": -2339,
+    "z": -2329,
     "model": 7,
-    "angle": 180,
+    "angle": 187,
     "variant": 0
    },
    {
-    "x": -892,
+    "x": -2111,
     "y": 0,
-    "z": -2321,
+    "z": -2124,
     "model": 5,
-    "angle": 180,
+    "angle": 208,
     "variant": 0
    },
    {
-    "x": -1340,
+    "x": -2597,
     "y": 0,
-    "z": -2302,
+    "z": -1713,
     "model": 6,
-    "angle": 180,
+    "angle": 230,
     "variant": 0
    },
    {
-    "x": -1788,
+    "x": -2893,
     "y": 0,
-    "z": -2283,
+    "z": -1157,
     "model": 4,
-    "angle": 180,
+    "angle": 252,
     "variant": 0
    },
    {
-    "x": -2236,
+    "x": -2964,
     "y": 0,
-    "z": -2264,
+    "z": -565,
     "model": 8,
-    "angle": 180,
+    "angle": 270,
     "variant": 0
    },
    {
     "x": -2946,
     "y": 0,
-    "z": -1616,
+    "z": -118,
     "model": 7,
     "angle": 270,
     "variant": 0
@@ -2020,109 +2022,77 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -3067,
     "y": 0,
-    "z": -1168,
+    "z": 329,
     "model": 5,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": -3048,
+    "x": -3031,
     "y": 0,
-    "z": -720,
+    "z": 857,
     "model": 6,
-    "angle": 270,
+    "angle": 278,
     "variant": 0
    },
    {
-    "x": -3029,
+    "x": -2806,
     "y": 0,
-    "z": -272,
+    "z": 1463,
     "model": 4,
-    "angle": 270,
+    "angle": 300,
     "variant": 0
    },
    {
-    "x": -3010,
+    "x": -2377,
     "y": 0,
-    "z": 176,
+    "z": 1938,
     "model": 8,
-    "angle": 270,
+    "angle": 322,
     "variant": 0
    },
    {
-    "x": -2992,
+    "x": -1810,
     "y": 0,
-    "z": 624,
+    "z": 2218,
     "model": 7,
-    "angle": 270,
+    "angle": 343,
     "variant": 0
    },
    {
-    "x": -2973,
+    "x": -1228,
     "y": 0,
-    "z": 1072,
+    "z": 2273,
     "model": 5,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -2954,
-    "y": 0,
-    "z": 1520,
-    "model": 6,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -2332,
-    "y": 0,
-    "z": 2235,
-    "model": 4,
     "angle": 0,
     "variant": 0
    },
    {
-    "x": -1884,
+    "x": 1463,
     "y": 0,
-    "z": 2357,
-    "model": 8,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -1436,
-    "y": 0,
-    "z": 2338,
+    "z": -939,
     "model": 7,
-    "angle": 0,
+    "angle": 55,
     "variant": 0
    },
    {
-    "x": 1629,
+    "x": 1196,
     "y": 0,
-    "z": -1229,
-    "model": 7,
-    "angle": 91,
-    "variant": 0
-   },
-   {
-    "x": 1552,
-    "y": 0,
-    "z": -1004,
+    "z": -756,
     "model": 4,
-    "angle": 91,
+    "angle": 45,
     "variant": 0
    },
    {
-    "x": 976,
+    "x": 895,
     "y": 0,
-    "z": -387,
+    "z": -470,
     "model": 6,
-    "angle": 0,
+    "angle": 23,
     "variant": 0
    },
    {
-    "x": 752,
+    "x": 481,
     "y": 0,
     "z": -466,
     "model": 7,
@@ -2130,7 +2100,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 528,
+    "x": 258,
     "y": 0,
     "z": -405,
     "model": 4,
@@ -2138,7 +2108,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 304,
+    "x": 34,
     "y": 0,
     "z": -345,
     "model": 6,
@@ -2146,7 +2116,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 80,
+    "x": -189,
     "y": 0,
     "z": -424,
     "model": 7,
@@ -2154,7 +2124,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -144,
+    "x": -412,
     "y": 0,
     "z": -364,
     "model": 4,
@@ -2162,43 +2132,27 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -368,
+    "x": -771,
     "y": 0,
-    "z": -443,
+    "z": -485,
     "model": 6,
-    "angle": 0,
+    "angle": 342,
     "variant": 0
    },
    {
-    "x": -592,
+    "x": -1179,
     "y": 0,
-    "z": -382,
+    "z": -649,
     "model": 7,
-    "angle": 0,
+    "angle": 317,
     "variant": 0
    },
    {
-    "x": -816,
+    "x": -1331,
     "y": 0,
-    "z": -462,
+    "z": -921,
     "model": 4,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -1040,
-    "y": 0,
-    "z": -401,
-    "model": 6,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -1573,
-    "y": 0,
-    "z": -1297,
-    "model": 4,
-    "angle": 269,
+    "angle": 308,
     "variant": 0
    },
    {
@@ -2234,7 +2188,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 900,
+    "x": 800,
     "y": 0,
     "z": 1500,
     "model": 4,
@@ -2250,49 +2204,41 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1700,
+    "x": 1600,
     "y": 0,
     "z": 1500,
     "model": 4,
-    "angle": 180,
+    "angle": 198,
+    "variant": 0
+   },
+   {
+    "x": 1900,
+    "y": 0,
+    "z": 1300,
+    "model": 6,
+    "angle": 218,
     "variant": 0
    },
    {
     "x": 2100,
     "y": 0,
-    "z": 1500,
+    "z": 1100,
+    "model": 4,
+    "angle": 238,
+    "variant": 0
+   },
+   {
+    "x": 2200,
+    "y": 0,
+    "z": 800,
     "model": 6,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 2200,
-    "y": 0,
-    "z": 1800,
-    "model": 4,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 2200,
-    "y": 0,
-    "z": 1000,
-    "model": 4,
-    "angle": 270,
+    "angle": 259,
     "variant": 0
    },
    {
     "x": 2200,
     "y": 0,
     "z": 500,
-    "model": 6,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 2200,
-    "y": 0,
-    "z": 100,
     "model": 4,
     "angle": 270,
     "variant": 0
@@ -2300,8 +2246,16 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 2200,
     "y": 0,
-    "z": -300,
+    "z": 0,
     "model": 6,
+    "angle": 270,
+    "variant": 0
+   },
+   {
+    "x": 2200,
+    "y": 0,
+    "z": -400,
+    "model": 4,
     "angle": 270,
     "variant": 0
    },
@@ -2309,44 +2263,36 @@ window.DOMINO_EDITOR_STAGES = [
     "x": 2200,
     "y": 0,
     "z": -700,
-    "model": 4,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 2200,
-    "y": 0,
-    "z": -1100,
     "model": 6,
-    "angle": 270,
+    "angle": 279,
     "variant": 0
    },
    {
-    "x": 2200,
+    "x": 2100,
     "y": 0,
-    "z": -1500,
+    "z": -1000,
     "model": 4,
-    "angle": 270,
+    "angle": 299,
     "variant": 0
    },
    {
     "x": 1900,
     "y": 0,
-    "z": -1500,
-    "model": 4,
-    "angle": 0,
+    "z": -1300,
+    "model": 6,
+    "angle": 319,
     "variant": 0
    },
    {
-    "x": 1100,
+    "x": 1600,
     "y": 0,
-    "z": -1500,
+    "z": -1400,
     "model": 4,
-    "angle": 0,
+    "angle": 340,
     "variant": 0
    },
    {
-    "x": 700,
+    "x": 1300,
     "y": 0,
     "z": -1500,
     "model": 6,
@@ -2354,7 +2300,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 300,
+    "x": 900,
     "y": 0,
     "z": -1500,
     "model": 4,
@@ -2362,7 +2308,15 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -200,
+    "x": 100,
+    "y": 0,
+    "z": -1500,
+    "model": 4,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -300,
     "y": 0,
     "z": -1500,
     "model": 6,
@@ -2370,7 +2324,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -600,
+    "x": -700,
     "y": 0,
     "z": -1500,
     "model": 4,
@@ -2378,7 +2332,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -1000,
+    "x": -1200,
     "y": 0,
     "z": -1500,
     "model": 6,
@@ -2386,41 +2340,49 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -1400,
+    "x": -1500,
     "y": 0,
     "z": -1500,
     "model": 4,
-    "angle": 0,
+    "angle": 13,
     "variant": 0
    },
    {
     "x": -1800,
     "y": 0,
-    "z": -1500,
+    "z": -1400,
     "model": 6,
-    "angle": 0,
+    "angle": 33,
     "variant": 0
    },
    {
-    "x": -2200,
-    "y": 0,
-    "z": -1500,
-    "model": 4,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -2200,
+    "x": -2000,
     "y": 0,
     "z": -1200,
     "model": 4,
+    "angle": 53,
+    "variant": 0
+   },
+   {
+    "x": -2200,
+    "y": 0,
+    "z": -900,
+    "model": 6,
+    "angle": 73,
+    "variant": 0
+   },
+   {
+    "x": -2200,
+    "y": 0,
+    "z": -600,
+    "model": 4,
     "angle": 90,
     "variant": 0
    },
    {
     "x": -2200,
     "y": 0,
-    "z": -800,
+    "z": -100,
     "model": 6,
     "angle": 90,
     "variant": 0
@@ -2428,7 +2390,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -2200,
     "y": 0,
-    "z": -400,
+    "z": 300,
     "model": 4,
     "angle": 90,
     "variant": 0
@@ -2436,57 +2398,33 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -2200,
     "y": 0,
-    "z": 0,
+    "z": 700,
     "model": 6,
-    "angle": 90,
+    "angle": 94,
     "variant": 0
    },
    {
-    "x": -2200,
+    "x": -2100,
     "y": 0,
-    "z": 400,
+    "z": 1000,
     "model": 4,
-    "angle": 90,
+    "angle": 114,
     "variant": 0
    },
    {
-    "x": -2200,
+    "x": -2000,
     "y": 0,
-    "z": 800,
+    "z": 1200,
     "model": 6,
-    "angle": 90,
+    "angle": 134,
     "variant": 0
    },
    {
-    "x": -2200,
+    "x": -1700,
     "y": 0,
-    "z": 1300,
+    "z": 1400,
     "model": 4,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -2200,
-    "y": 0,
-    "z": 1700,
-    "model": 6,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -2200,
-    "y": 0,
-    "z": 1500,
-    "model": 4,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -1400,
-    "y": 0,
-    "z": 1500,
-    "model": 4,
-    "angle": 180,
+    "angle": 154,
     "variant": 0
    },
    {
@@ -2530,11 +2468,43 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1800,
+    "x": 1900,
     "y": 0,
-    "z": 2100,
+    "z": 2000,
     "model": 4,
-    "angle": 0,
+    "angle": 23,
+    "variant": 0
+   },
+   {
+    "x": 2300,
+    "y": 0,
+    "z": 1700,
+    "model": 6,
+    "angle": 43,
+    "variant": 0
+   },
+   {
+    "x": 2600,
+    "y": 0,
+    "z": 1300,
+    "model": 4,
+    "angle": 63,
+    "variant": 0
+   },
+   {
+    "x": 2800,
+    "y": 0,
+    "z": 800,
+    "model": 6,
+    "angle": 83,
+    "variant": 0
+   },
+   {
+    "x": 2800,
+    "y": 0,
+    "z": 400,
+    "model": 4,
+    "angle": 90,
     "variant": 0
    }
   ],
@@ -2542,7 +2512,7 @@ window.DOMINO_EDITOR_STAGES = [
   "tricks": [
    {
     "name": "JACK IN THE BOX",
-    "s": 2048,
+    "s": 1800,
     "lat": 0,
     "prop": 10,
     "refund": 26,
@@ -2562,7 +2532,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "WIND-UP ROBOTS",
-    "s": 4128,
+    "s": 3600,
     "lat": 90,
     "prop": 11,
     "refund": 30,
@@ -2582,7 +2552,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "TRAIN SET",
-    "s": 6176,
+    "s": 5500,
     "lat": -90,
     "prop": 12,
     "refund": 34,
@@ -2602,7 +2572,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "BLOCK TOWER",
-    "s": 8256,
+    "s": 7300,
     "lat": 70,
     "prop": 13,
     "refund": 26,
@@ -2622,7 +2592,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "ROCKING HORSE",
-    "s": 14432,
+    "s": 12700,
     "lat": -40,
     "prop": 14,
     "refund": 30,
@@ -2642,7 +2612,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "TEDDY TOSS",
-    "s": 12384,
+    "s": 10900,
     "lat": 40,
     "prop": 15,
     "refund": 34,
@@ -2662,7 +2632,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "YO-YO",
-    "s": 10304,
+    "s": 9100,
     "lat": -70,
     "prop": 16,
     "refund": 16,
@@ -2683,54 +2653,54 @@ window.DOMINO_EDITOR_STAGES = [
   ],
   "tiles": [
    {
-    "s": 1024,
+    "s": 900,
     "lat": 0,
     "kind": "recover"
    },
    {
-    "s": 3072,
+    "s": 2700,
     "lat": 100,
     "kind": "recover"
    },
    {
-    "s": 5152,
+    "s": 4500,
     "lat": -100,
     "kind": "recover"
    },
    {
-    "s": 7200,
+    "s": 6400,
     "lat": 100,
     "kind": "reset"
    },
    {
-    "s": 9280,
+    "s": 8200,
     "lat": -100,
     "kind": "reset"
    },
    {
-    "s": 11328,
+    "s": 10000,
     "lat": 0,
     "kind": "accel"
    },
    {
-    "s": 13408,
+    "s": 11800,
     "lat": 100,
     "kind": "decel"
    },
    {
-    "s": 5500,
+    "s": 4900,
     "lat": 0,
     "kind": "hint"
    },
    {
-    "s": 12000,
+    "s": 10600,
     "lat": 0,
     "kind": "hint"
    }
   ],
   "intruder": {
-   "lo": 5700,
-   "hi": 7700,
+   "lo": 5000,
+   "hi": 6800,
    "lat": 100
   },
   "ranks": [
@@ -2796,18 +2766,26 @@ window.DOMINO_EDITOR_STAGES = [
      ],
      [
       1100,
+      -1300
+     ],
+     [
+      700,
+      -900
+     ],
+     [
+      -700,
       -900
      ],
      [
       -1100,
-      -900
+      -1300
      ],
      [
       -1100,
       -1800
      ]
     ],
-    "fillet": 0,
+    "fillet": 500,
     "heights": {
      "mode": "knots",
      "knots": [
@@ -2816,19 +2794,19 @@ window.DOMINO_EDITOR_STAGES = [
        0
       ],
       [
-       900,
+       778,
        300
       ],
       [
-       1888,
+       1631,
        600
       ],
       [
-       2876,
+       2485,
        300
       ],
       [
-       3776,
+       3263,
        0
       ]
      ]
@@ -2836,7 +2814,7 @@ window.DOMINO_EDITOR_STAGES = [
     "tricks": [
      {
       "name": "SPINNING TOP",
-      "s": 1888,
+      "s": 1647,
       "lat": 0,
       "prop": 17,
       "refund": 18,
@@ -2857,7 +2835,7 @@ window.DOMINO_EDITOR_STAGES = [
     ],
     "tiles": [
      {
-      "s": 928,
+      "s": 824,
       "lat": 0,
       "kind": "hint"
      }
@@ -2874,7 +2852,7 @@ window.DOMINO_EDITOR_STAGES = [
     170
    ],
    [
-    956,
+    950,
     668,
     648,
     32,
@@ -2882,63 +2860,55 @@ window.DOMINO_EDITOR_STAGES = [
     168
    ],
    [
-    1913,
-    666,
-    646,
+    1900,
+    665,
+    645,
     32,
     32,
-    166
+    165
    ],
    [
-    2869,
-    663,
-    643,
+    2850,
+    659,
+    640,
     32,
     31,
-    163
+    162
    ],
    [
-    3826,
-    661,
-    641,
+    3800,
+    657,
+    638,
     32,
     31,
-    161
+    160
    ],
    [
-    4782,
-    663,
-    626,
+    4750,
+    668,
+    608,
     32,
-    30,
-    144
+    29,
+    125
    ],
    [
-    5739,
-    670,
-    597,
-    32,
-    28,
-    113
-   ],
-   [
-    6695,
-    677,
-    568,
+    5700,
+    672,
+    573,
     32,
     26,
-    82
+    90
    ],
    [
-    7652,
-    683,
-    539,
+    6650,
+    679,
+    540,
     32,
     24,
-    51
+    55
    ],
    [
-    8608,
+    7600,
     690,
     510,
     32,
@@ -2946,75 +2916,67 @@ window.DOMINO_EDITOR_STAGES = [
     20
    ],
    [
-    9564,
+    8550,
     692,
     508,
     32,
-    19,
-    -8
+    18,
+    -11
    ],
    [
-    10521,
-    694,
-    506,
+    9500,
+    695,
+    505,
     32,
-    16,
-    -36
+    15,
+    -42
    ],
    [
-    11477,
-    697,
-    503,
-    31,
-    13,
-    -63
-   ],
-   [
-    12434,
-    699,
-    501,
-    31,
-    10,
-    -91
-   ],
-   [
-    13390,
-    697,
-    517,
-    31,
-    11,
+    10450,
+    694,
+    500,
+    32,
+    12,
     -74
    ],
    [
-    14347,
-    690,
-    550,
+    11400,
+    697,
+    498,
     31,
-    16,
-    -13
+    8,
+    -105
    ],
    [
-    15303,
-    683,
-    583,
-    32,
-    21,
-    48
+    12350,
+    692,
+    538,
+    31,
+    14,
+    -36
    ],
    [
-    16260,
-    677,
-    617,
+    13300,
+    682,
+    573,
     32,
-    27,
-    109
+    20,
+    32
+   ],
+   [
+    14250,
+    674,
+    610,
+    32,
+    26,
+    101
    ]
   ],
   "story": "TOY SHELVES HIDE THE FIRST SIGN OF THE FACTORY.",
   "rule": {
    "kind": "lift",
-   "s": 9900,
-   "len": 1600
+   "s": 8700,
+   "len": 1400
   }
  },
  {
@@ -3028,38 +2990,15 @@ window.DOMINO_EDITOR_STAGES = [
   "track": "T3",
   "demo": true,
   "loop": {
-   "kind": "waypoints",
-   "points": [
-    [
-     -1000,
-     2200
-    ],
-    [
-     2700,
-     2200
-    ],
-    [
-     2700,
-     300
-    ],
-    [
-     500,
-     300
-    ],
-    [
-     500,
-     -2600
-    ],
-    [
-     -2700,
-     -2600
-    ],
-    [
-     -2700,
-     2200
-    ]
+   "kind": "rounded_rect",
+   "rect": [
+    -3000,
+    -2000,
+    3000,
+    2000
    ],
-   "fillet": 0,
+   "r": 500,
+   "start_x": -1000,
    "lane": 220,
    "heights": {
     "mode": "const",
@@ -3090,641 +3029,649 @@ window.DOMINO_EDITOR_STAGES = [
   },
   "scenery": [
    {
-    "x": -552,
+    "x": -553,
     "y": 0,
-    "z": 1681,
+    "z": 1481,
     "model": 2,
     "angle": 180,
     "variant": 0
    },
    {
-    "x": -232,
+    "x": -234,
     "y": 0,
-    "z": 1652,
+    "z": 1452,
     "model": 5,
     "angle": 180,
     "variant": 0
    },
    {
-    "x": 88,
+    "x": 85,
     "y": 0,
-    "z": 1624,
+    "z": 1424,
     "model": 7,
     "angle": 180,
     "variant": 0
    },
    {
-    "x": 408,
+    "x": 404,
     "y": 0,
-    "z": 1745,
+    "z": 1545,
     "model": 6,
     "angle": 180,
     "variant": 0
    },
    {
-    "x": 728,
+    "x": 723,
     "y": 0,
-    "z": 1717,
+    "z": 1517,
     "model": 8,
     "angle": 180,
     "variant": 0
    },
    {
-    "x": 1048,
+    "x": 1042,
     "y": 0,
-    "z": 1688,
+    "z": 1488,
     "model": 3,
     "angle": 180,
     "variant": 0
    },
    {
-    "x": 1368,
+    "x": 1361,
     "y": 0,
-    "z": 1660,
+    "z": 1460,
     "model": 9,
     "angle": 180,
     "variant": 0
    },
    {
-    "x": 1688,
+    "x": 1680,
     "y": 0,
-    "z": 1631,
+    "z": 1431,
     "model": 4,
     "angle": 180,
     "variant": 0
    },
    {
-    "x": 2008,
+    "x": 1999,
     "y": 0,
-    "z": 1753,
+    "z": 1553,
     "model": 2,
     "angle": 180,
     "variant": 0
    },
    {
-    "x": 2139,
+    "x": 2318,
     "y": 0,
-    "z": 1612,
-    "model": 8,
-    "angle": 270,
+    "z": 1524,
+    "model": 5,
+    "angle": 180,
     "variant": 0
    },
    {
-    "x": 2260,
+    "x": 2483,
     "y": 0,
-    "z": 1292,
-    "model": 3,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 2232,
-    "y": 0,
-    "z": 972,
-    "model": 9,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 2092,
-    "y": 0,
-    "z": 732,
+    "z": 1501,
     "model": 7,
-    "angle": 0,
+    "angle": 198,
     "variant": 0
    },
    {
-    "x": 1772,
+    "x": 2560,
     "y": 0,
-    "z": 761,
-    "model": 6,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 1452,
-    "y": 0,
-    "z": 789,
-    "model": 8,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 1132,
-    "y": 0,
-    "z": 818,
+    "z": 1191,
     "model": 3,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 812,
-    "y": 0,
-    "z": 846,
-    "model": 9,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -75,
-    "y": 0,
-    "z": 292,
-    "model": 4,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": 47,
+    "x": 2532,
     "y": 0,
-    "z": -28,
+    "z": 872,
+    "model": 9,
+    "angle": 270,
+    "variant": 0
+   },
+   {
+    "x": 2475,
+    "y": 0,
+    "z": 234,
     "model": 2,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": 18,
+    "x": 2446,
     "y": 0,
-    "z": -348,
+    "z": -85,
     "model": 5,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": -10,
+    "x": 2568,
     "y": 0,
-    "z": -668,
+    "z": -404,
     "model": 7,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": -39,
+    "x": 2539,
     "y": 0,
-    "z": -988,
+    "z": -723,
     "model": 6,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": -67,
+    "x": 2511,
     "y": 0,
-    "z": -1308,
+    "z": -1042,
     "model": 8,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": 54,
+    "x": 2482,
     "y": 0,
-    "z": -1628,
+    "z": -1361,
     "model": 3,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": 26,
+    "x": 2468,
     "y": 0,
-    "z": -1948,
-    "model": 9,
-    "angle": 270,
+    "z": -1547,
+    "model": 2,
+    "angle": 0,
     "variant": 0
    },
    {
-    "x": -128,
+    "x": 2148,
     "y": 0,
-    "z": -2162,
+    "z": -1518,
+    "model": 5,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 1829,
+    "y": 0,
+    "z": -1490,
     "model": 7,
     "angle": 0,
     "variant": 0
    },
    {
-    "x": -448,
+    "x": 1510,
     "y": 0,
-    "z": -2133,
+    "z": -1461,
     "model": 6,
     "angle": 0,
     "variant": 0
    },
    {
-    "x": -768,
+    "x": 1191,
     "y": 0,
-    "z": -2105,
+    "z": -1433,
     "model": 8,
     "angle": 0,
     "variant": 0
    },
    {
-    "x": -1088,
+    "x": 872,
     "y": 0,
-    "z": -2076,
+    "z": -1554,
     "model": 3,
     "angle": 0,
     "variant": 0
    },
    {
-    "x": -1408,
+    "x": 553,
     "y": 0,
-    "z": -2048,
+    "z": -1526,
     "model": 9,
     "angle": 0,
     "variant": 0
    },
    {
-    "x": -2048,
+    "x": -85,
     "y": 0,
-    "z": -2141,
+    "z": -1469,
     "model": 2,
     "angle": 0,
     "variant": 0
    },
    {
-    "x": -2127,
+    "x": -404,
     "y": 0,
-    "z": -1972,
+    "z": -1440,
+    "model": 5,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -723,
+    "y": 0,
+    "z": -1562,
+    "model": 7,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -1042,
+    "y": 0,
+    "z": -1533,
+    "model": 6,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -1361,
+    "y": 0,
+    "z": -1505,
+    "model": 8,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -1680,
+    "y": 0,
+    "z": -1476,
+    "model": 3,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -1999,
+    "y": 0,
+    "z": -1448,
+    "model": 9,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -2497,
+    "y": 0,
+    "z": -1543,
+    "model": 2,
+    "angle": 18,
+    "variant": 0
+   },
+   {
+    "x": -2455,
+    "y": 0,
+    "z": -1191,
+    "model": 6,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": -2427,
+    "y": 0,
+    "z": -872,
     "model": 8,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": -2248,
+    "x": -2548,
     "y": 0,
-    "z": -1652,
+    "z": -553,
     "model": 3,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": -2220,
+    "x": -2520,
     "y": 0,
-    "z": -1332,
+    "z": -234,
     "model": 9,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": -2163,
+    "x": -2463,
     "y": 0,
-    "z": -692,
+    "z": 404,
     "model": 2,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": -2134,
+    "x": -2434,
     "y": 0,
-    "z": -372,
+    "z": 723,
     "model": 5,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": -2256,
+    "x": -2556,
     "y": 0,
-    "z": -52,
+    "z": 1042,
     "model": 7,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": -2227,
+    "x": -2527,
     "y": 0,
-    "z": 268,
+    "z": 1361,
     "model": 6,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": -2199,
+    "x": -2505,
     "y": 0,
-    "z": 588,
+    "z": 1485,
     "model": 8,
-    "angle": 90,
+    "angle": 112,
     "variant": 0
    },
    {
-    "x": -2170,
+    "x": -1829,
     "y": 0,
-    "z": 908,
-    "model": 3,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -2142,
-    "y": 0,
-    "z": 1228,
-    "model": 9,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -2072,
-    "y": 0,
-    "z": 1649,
-    "model": 6,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -1752,
-    "y": 0,
-    "z": 1621,
-    "model": 8,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -1432,
-    "y": 0,
-    "z": 1742,
-    "model": 3,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -1112,
-    "y": 0,
-    "z": 1714,
-    "model": 9,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -296,
-    "y": 0,
-    "z": 2725,
-    "model": 5,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 152,
-    "y": 0,
-    "z": 2706,
-    "model": 8,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 600,
-    "y": 0,
-    "z": 2687,
-    "model": 2,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 1496,
-    "y": 0,
-    "z": 2650,
-    "model": 5,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 1944,
-    "y": 0,
-    "z": 2631,
-    "model": 8,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 2392,
-    "y": 0,
-    "z": 2752,
-    "model": 2,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 3215,
-    "y": 0,
-    "z": 1612,
-    "model": 5,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 3196,
-    "y": 0,
-    "z": 1164,
-    "model": 8,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 3177,
-    "y": 0,
-    "z": 716,
-    "model": 2,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 2220,
-    "y": 0,
-    "z": -140,
-    "model": 5,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 1772,
-    "y": 0,
-    "z": -261,
-    "model": 8,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 1324,
-    "y": 0,
-    "z": -242,
+    "z": 1535,
     "model": 2,
     "angle": 180,
     "variant": 0
    },
    {
-    "x": 1049,
+    "x": -1510,
     "y": 0,
-    "z": -248,
+    "z": 1506,
+    "model": 5,
+    "angle": 180,
+    "variant": 0
+   },
+   {
+    "x": -1191,
+    "y": 0,
+    "z": 1478,
+    "model": 7,
+    "angle": 180,
+    "variant": 0
+   },
+   {
+    "x": -298,
+    "y": 0,
+    "z": 2525,
+    "model": 5,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 148,
+    "y": 0,
+    "z": 2506,
+    "model": 8,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 595,
+    "y": 0,
+    "z": 2487,
+    "model": 2,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 1488,
+    "y": 0,
+    "z": 2450,
+    "model": 5,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 1935,
+    "y": 0,
+    "z": 2431,
+    "model": 8,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 2382,
+    "y": 0,
+    "z": 2552,
+    "model": 2,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 3514,
+    "y": 0,
+    "z": 1512,
+    "model": 5,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": 3496,
+    "y": 0,
+    "z": 1064,
+    "model": 8,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": 3477,
+    "y": 0,
+    "z": 617,
+    "model": 2,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": 3440,
+    "y": 0,
+    "z": -276,
+    "model": 5,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": 3561,
+    "y": 0,
+    "z": -723,
+    "model": 8,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": 3542,
+    "y": 0,
+    "z": -1169,
+    "model": 2,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": 3516,
+    "y": 0,
+    "z": -1757,
     "model": 4,
-    "angle": 180,
+    "angle": 105,
     "variant": 0
    },
    {
-    "x": 967,
+    "x": 2918,
     "y": 0,
-    "z": -668,
-    "model": 2,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 1069,
-    "y": 0,
-    "z": -1564,
+    "z": -2413,
     "model": 5,
-    "angle": 90,
+    "angle": 156,
     "variant": 0
    },
    {
-    "x": 1051,
+    "x": 2276,
     "y": 0,
-    "z": -2012,
-    "model": 8,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 1032,
-    "y": 0,
-    "z": -2460,
-    "model": 2,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -256,
-    "y": 0,
-    "z": -3094,
-    "model": 5,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -704,
-    "y": 0,
-    "z": -3076,
+    "z": -2486,
     "model": 8,
     "angle": 180,
     "variant": 0
    },
    {
-    "x": -1152,
+    "x": 1829,
     "y": 0,
-    "z": -3057,
+    "z": -2467,
     "model": 2,
     "angle": 180,
     "variant": 0
    },
    {
-    "x": -2048,
+    "x": 936,
     "y": 0,
-    "z": -3159,
+    "z": -2569,
     "model": 5,
     "angle": 180,
     "variant": 0
    },
    {
-    "x": -2496,
+    "x": 490,
     "y": 0,
-    "z": -3141,
+    "z": -2551,
     "model": 8,
     "angle": 180,
     "variant": 0
    },
    {
-    "x": -3222,
+    "x": 43,
     "y": 0,
-    "z": -2356,
+    "z": -2532,
+    "model": 2,
+    "angle": 180,
+    "variant": 0
+   },
+   {
+    "x": -850,
+    "y": 0,
+    "z": -2494,
+    "model": 5,
+    "angle": 180,
+    "variant": 0
+   },
+   {
+    "x": -1297,
+    "y": 0,
+    "z": -2476,
+    "model": 8,
+    "angle": 180,
+    "variant": 0
+   },
+   {
+    "x": -1744,
+    "y": 0,
+    "z": -2457,
+    "model": 2,
+    "angle": 180,
+    "variant": 0
+   },
+   {
+    "x": -2804,
+    "y": 0,
+    "z": -2515,
+    "model": 5,
+    "angle": 198,
+    "variant": 0
+   },
+   {
+    "x": -3463,
+    "y": 0,
+    "z": -1893,
+    "model": 8,
+    "angle": 249,
+    "variant": 0
+   },
+   {
+    "x": -3522,
+    "y": 0,
+    "z": -1255,
     "model": 2,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": -3184,
+    "x": -3484,
     "y": 0,
-    "z": -1460,
+    "z": -362,
     "model": 5,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": -3166,
+    "x": -3466,
     "y": 0,
-    "z": -1012,
+    "z": 85,
     "model": 8,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": -3147,
+    "x": -3447,
     "y": 0,
-    "z": -564,
+    "z": 531,
     "model": 2,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": -3268,
+    "x": -3568,
     "y": 0,
-    "z": -116,
+    "z": 978,
     "model": 4,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": -3249,
+    "x": -3549,
     "y": 0,
-    "z": 332,
+    "z": 1425,
     "model": 5,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": -3231,
+    "x": -3248,
     "y": 0,
-    "z": 780,
+    "z": 2209,
     "model": 8,
-    "angle": 270,
+    "angle": 314,
     "variant": 0
    },
    {
-    "x": -3212,
+    "x": -2468,
     "y": 0,
-    "z": 1228,
+    "z": 2512,
     "model": 2,
-    "angle": 270,
+    "angle": 0,
     "variant": 0
    },
    {
-    "x": -3174,
+    "x": -1574,
     "y": 0,
-    "z": 2124,
+    "z": 2474,
     "model": 5,
-    "angle": 270,
+    "angle": 0,
     "variant": 0
    },
    {
-    "x": -2328,
+    "x": -1128,
     "y": 0,
-    "z": 2655,
+    "z": 2455,
     "model": 8,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -1880,
-    "y": 0,
-    "z": 2637,
-    "model": 2,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -1432,
-    "y": 0,
-    "z": 2758,
-    "model": 4,
     "angle": 0,
     "variant": 0
    },
    {
     "x": -700,
     "y": 0,
-    "z": 1900,
+    "z": 1700,
     "model": 7,
     "angle": 180,
     "variant": 0
@@ -3732,7 +3679,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -300,
     "y": 0,
-    "z": 1900,
+    "z": 1700,
     "model": 8,
     "angle": 180,
     "variant": 0
@@ -3740,7 +3687,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 100,
     "y": 0,
-    "z": 1900,
+    "z": 1700,
     "model": 7,
     "angle": 180,
     "variant": 0
@@ -3748,359 +3695,343 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 500,
     "y": 0,
-    "z": 1900,
+    "z": 1700,
     "model": 8,
     "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 1000,
-    "y": 0,
-    "z": 1900,
-    "model": 7,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 1400,
-    "y": 0,
-    "z": 1900,
-    "model": 8,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 1800,
-    "y": 0,
-    "z": 1900,
-    "model": 7,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 2200,
-    "y": 0,
-    "z": 1900,
-    "model": 8,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 2600,
-    "y": 0,
-    "z": 1900,
-    "model": 7,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 2400,
-    "y": 0,
-    "z": 1900,
-    "model": 8,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 2400,
-    "y": 0,
-    "z": 1500,
-    "model": 7,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 2400,
-    "y": 0,
-    "z": 1000,
-    "model": 8,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 2400,
-    "y": 0,
-    "z": 600,
-    "model": 7,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 2600,
-    "y": 0,
-    "z": 600,
-    "model": 8,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 2200,
-    "y": 0,
-    "z": 600,
-    "model": 7,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 1800,
-    "y": 0,
-    "z": 600,
-    "model": 8,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 1400,
-    "y": 0,
-    "z": 600,
-    "model": 7,
-    "angle": 0,
     "variant": 0
    },
    {
     "x": 900,
     "y": 0,
-    "z": 600,
-    "model": 8,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 400,
-    "y": 0,
-    "z": 600,
+    "z": 1700,
     "model": 7,
-    "angle": 342,
+    "angle": 180,
     "variant": 0
    },
    {
-    "x": 200,
+    "x": 1400,
     "y": 0,
-    "z": -100,
+    "z": 1700,
     "model": 8,
-    "angle": 270,
+    "angle": 180,
     "variant": 0
    },
    {
-    "x": 200,
+    "x": 1800,
     "y": 0,
-    "z": -500,
+    "z": 1700,
     "model": 7,
-    "angle": 270,
+    "angle": 180,
     "variant": 0
    },
    {
-    "x": 200,
+    "x": 2200,
     "y": 0,
-    "z": -900,
+    "z": 1700,
     "model": 8,
-    "angle": 270,
+    "angle": 180,
     "variant": 0
    },
    {
-    "x": 200,
+    "x": 2500,
     "y": 0,
-    "z": -1300,
+    "z": 1700,
     "model": 7,
-    "angle": 270,
+    "angle": 194,
     "variant": 0
    },
    {
-    "x": 200,
+    "x": 2700,
     "y": 0,
-    "z": -1800,
+    "z": 1600,
     "model": 8,
-    "angle": 270,
+    "angle": 241,
     "variant": 0
    },
    {
-    "x": 200,
+    "x": 2700,
     "y": 0,
-    "z": -2200,
+    "z": 1400,
     "model": 7,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": -300,
+    "x": 2700,
     "y": 0,
-    "z": -2300,
+    "z": 900,
     "model": 8,
-    "angle": 0,
+    "angle": 270,
     "variant": 0
    },
    {
-    "x": -700,
+    "x": 2700,
     "y": 0,
-    "z": -2300,
+    "z": 500,
     "model": 7,
-    "angle": 0,
+    "angle": 270,
     "variant": 0
    },
    {
-    "x": -1200,
+    "x": 2700,
     "y": 0,
-    "z": -2300,
+    "z": 100,
     "model": 8,
-    "angle": 0,
+    "angle": 270,
     "variant": 0
    },
    {
-    "x": -1600,
+    "x": 2700,
     "y": 0,
-    "z": -2300,
+    "z": -300,
     "model": 7,
-    "angle": 0,
+    "angle": 270,
     "variant": 0
    },
    {
-    "x": -2000,
+    "x": 2700,
     "y": 0,
-    "z": -2300,
+    "z": -700,
     "model": 8,
-    "angle": 0,
+    "angle": 270,
     "variant": 0
    },
    {
-    "x": -2400,
+    "x": 2700,
     "y": 0,
-    "z": -2300,
+    "z": -1100,
     "model": 7,
-    "angle": 0,
+    "angle": 270,
     "variant": 0
    },
    {
-    "x": -2400,
+    "x": 2700,
     "y": 0,
-    "z": -2500,
+    "z": -1500,
     "model": 8,
-    "angle": 90,
+    "angle": 278,
     "variant": 0
    },
    {
-    "x": -2400,
+    "x": 2600,
     "y": 0,
-    "z": -2100,
+    "z": -1700,
     "model": 7,
-    "angle": 90,
+    "angle": 325,
     "variant": 0
    },
    {
-    "x": -2400,
+    "x": 2400,
     "y": 0,
     "z": -1700,
     "model": 8,
-    "angle": 90,
+    "angle": 0,
     "variant": 0
    },
    {
-    "x": -2400,
+    "x": 2000,
     "y": 0,
-    "z": -1200,
+    "z": -1700,
     "model": 7,
-    "angle": 90,
+    "angle": 0,
     "variant": 0
    },
    {
-    "x": -2400,
+    "x": 1600,
     "y": 0,
-    "z": -800,
+    "z": -1700,
+    "model": 8,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 1200,
+    "y": 0,
+    "z": -1700,
+    "model": 7,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 700,
+    "y": 0,
+    "z": -1700,
+    "model": 8,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 300,
+    "y": 0,
+    "z": -1700,
+    "model": 7,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -100,
+    "y": 0,
+    "z": -1700,
+    "model": 8,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -500,
+    "y": 0,
+    "z": -1700,
+    "model": 7,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -900,
+    "y": 0,
+    "z": -1700,
+    "model": 8,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -1300,
+    "y": 0,
+    "z": -1700,
+    "model": 7,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -1700,
+    "y": 0,
+    "z": -1700,
+    "model": 8,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -2200,
+    "y": 0,
+    "z": -1700,
+    "model": 7,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -2500,
+    "y": 0,
+    "z": -1700,
+    "model": 8,
+    "angle": 10,
+    "variant": 0
+   },
+   {
+    "x": -2700,
+    "y": 0,
+    "z": -1600,
+    "model": 7,
+    "angle": 58,
+    "variant": 0
+   },
+   {
+    "x": -2700,
+    "y": 0,
+    "z": -1400,
     "model": 8,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": -2400,
+    "x": -2700,
     "y": 0,
-    "z": -400,
+    "z": -1000,
     "model": 7,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": -2400,
+    "x": -2700,
     "y": 0,
-    "z": 0,
+    "z": -600,
     "model": 8,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": -2400,
+    "x": -2700,
     "y": 0,
-    "z": 400,
+    "z": -100,
     "model": 7,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": -2400,
+    "x": -2700,
     "y": 0,
-    "z": 800,
+    "z": 300,
     "model": 8,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": -2400,
+    "x": -2700,
     "y": 0,
-    "z": 1300,
+    "z": 700,
     "model": 7,
     "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": -2700,
+    "y": 0,
+    "z": 1100,
+    "model": 8,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": -2700,
+    "y": 0,
+    "z": 1500,
+    "model": 7,
+    "angle": 94,
     "variant": 0
    },
    {
     "x": -2400,
     "y": 0,
     "z": 1700,
-    "model": 8,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -2400,
-    "y": 0,
-    "z": 2100,
     "model": 7,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -2400,
-    "y": 0,
-    "z": 1900,
-    "model": 8,
     "angle": 180,
     "variant": 0
    },
    {
     "x": -2000,
     "y": 0,
-    "z": 1900,
-    "model": 7,
+    "z": 1700,
+    "model": 8,
     "angle": 180,
     "variant": 0
    },
    {
     "x": -1600,
     "y": 0,
-    "z": 1900,
-    "model": 8,
+    "z": 1700,
+    "model": 7,
     "angle": 180,
     "variant": 0
    },
    {
-    "x": -1100,
+    "x": -1200,
     "y": 0,
-    "z": 1900,
-    "model": 7,
+    "z": 1700,
+    "model": 8,
     "angle": 180,
     "variant": 0
    },
    {
     "x": -600,
     "y": 0,
-    "z": 2500,
+    "z": 2300,
     "model": 7,
     "angle": 0,
     "variant": 0
@@ -4108,8 +4039,16 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -200,
     "y": 0,
-    "z": 2500,
+    "z": 2300,
     "model": 8,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 200,
+    "y": 0,
+    "z": 2300,
+    "model": 7,
     "angle": 0,
     "variant": 0
    }
@@ -4118,7 +4057,7 @@ window.DOMINO_EDITOR_STAGES = [
   "tricks": [
    {
     "name": "TOASTER POP",
-    "s": 1888,
+    "s": 1800,
     "lat": 0,
     "prop": 10,
     "refund": 28,
@@ -4138,7 +4077,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "KETTLE WHISTLE",
-    "s": 3808,
+    "s": 3600,
     "lat": 90,
     "prop": 11,
     "refund": 32,
@@ -4158,7 +4097,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "PANCAKE FLIP",
-    "s": 5728,
+    "s": 5400,
     "lat": -90,
     "prop": 12,
     "refund": 36,
@@ -4178,7 +4117,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "PLATE STACK",
-    "s": 7616,
+    "s": 7200,
     "lat": 70,
     "prop": 13,
     "refund": 28,
@@ -4198,7 +4137,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "KETCHUP SQUIRT",
-    "s": 15264,
+    "s": 14400,
     "lat": 100,
     "prop": 14,
     "refund": 32,
@@ -4218,7 +4157,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "FRIDGE DOOR",
-    "s": 17184,
+    "s": 16200,
     "lat": 0,
     "prop": 15,
     "refund": 36,
@@ -4238,7 +4177,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "BLENDER SPIN",
-    "s": 13344,
+    "s": 12500,
     "lat": -40,
     "prop": 16,
     "refund": 28,
@@ -4258,7 +4197,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "MOP BUCKET",
-    "s": 9536,
+    "s": 9000,
     "lat": -70,
     "prop": 17,
     "refund": 20,
@@ -4278,7 +4217,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "EGG CRACK",
-    "s": 11456,
+    "s": 10800,
     "lat": 40,
     "prop": 18,
     "refund": 20,
@@ -4299,59 +4238,59 @@ window.DOMINO_EDITOR_STAGES = [
   ],
   "tiles": [
    {
-    "s": 928,
+    "s": 900,
     "lat": 0,
     "kind": "recover"
    },
    {
-    "s": 2848,
+    "s": 2700,
     "lat": 100,
     "kind": "recover"
    },
    {
-    "s": 4768,
+    "s": 4500,
     "lat": -100,
     "kind": "recover"
    },
    {
-    "s": 6656,
+    "s": 6300,
     "lat": 100,
     "kind": "reset"
    },
    {
-    "s": 8576,
+    "s": 8100,
     "lat": -100,
     "kind": "reset"
    },
    {
-    "s": 10496,
+    "s": 9900,
     "lat": 0,
     "kind": "accel"
    },
    {
-    "s": 12416,
+    "s": 11700,
     "lat": 100,
     "kind": "decel"
    },
    {
-    "s": 14304,
+    "s": 13500,
     "lat": 100,
     "kind": "hint"
    },
    {
-    "s": 6100,
+    "s": 5700,
     "lat": 0,
     "kind": "hint"
    },
    {
-    "s": 13800,
+    "s": 13000,
     "lat": 0,
     "kind": "hint"
    }
   ],
   "intruder": {
-   "lo": 6600,
-   "hi": 8600,
+   "lo": 6200,
+   "hi": 8100,
    "lat": 100
   },
   "ranks": [
@@ -4416,7 +4355,7 @@ window.DOMINO_EDITOR_STAGES = [
     170
    ],
    [
-    928,
+    1200,
     668,
     648,
     32,
@@ -4424,79 +4363,55 @@ window.DOMINO_EDITOR_STAGES = [
     168
    ],
    [
-    1856,
-    666,
-    646,
-    32,
-    32,
-    166
-   ],
-   [
-    2784,
+    2400,
     665,
     645,
     32,
-    31,
+    32,
     165
    ],
    [
-    3712,
-    663,
-    643,
-    32,
-    31,
-    163
-   ],
-   [
-    4640,
-    661,
-    641,
-    32,
-    31,
-    161
-   ],
-   [
-    5568,
-    653,
-    620,
+    3600,
+    655,
+    637,
     33,
-    30,
-    147
+    31,
+    162
    ],
    [
-    6496,
+    4800,
+    660,
+    640,
+    32,
+    31,
+    160
+   ],
+   [
+    6000,
     668,
-    605,
+    608,
     32,
     29,
-    122
+    125
    ],
    [
-    7424,
+    7200,
     670,
-    578,
-    32,
-    27,
-    96
+    571,
+    33,
+    26,
+    90
    ],
    [
-    8352,
-    679,
-    557,
-    32,
-    25,
-    71
-   ],
-   [
-    9280,
-    685,
-    534,
+    8400,
+    682,
+    542,
     32,
     24,
-    45
+    55
    ],
    [
-    10208,
+    9600,
     690,
     510,
     32,
@@ -4504,92 +4419,68 @@ window.DOMINO_EDITOR_STAGES = [
     20
    ],
    [
-    11136,
+    10800,
     692,
     508,
     32,
-    19,
-    -3
+    18,
+    -11
    ],
    [
-    12064,
-    694,
-    506,
-    32,
-    17,
-    -25
-   ],
-   [
-    12992,
+    12000,
     695,
     505,
+    32,
+    15,
+    -42
+   ],
+   [
+    13200,
+    690,
+    497,
+    32,
+    12,
+    -74
+   ],
+   [
+    14400,
+    700,
+    500,
+    31,
+    8,
+    -105
+   ],
+   [
+    15600,
+    692,
+    538,
     31,
     14,
-    -48
+    -36
    ],
    [
-    13920,
-    697,
-    503,
-    31,
-    12,
-    -71
-   ],
-   [
-    14848,
-    699,
-    501,
-    31,
-    9,
-    -94
-   ],
-   [
-    15776,
-    697,
-    514,
-    31,
-    10,
-    -80
-   ],
-   [
-    16704,
-    692,
-    541,
-    31,
-    15,
-    -30
-   ],
-   [
-    17632,
-    686,
-    568,
-    31,
-    19,
-    20
-   ],
-   [
-    18560,
-    671,
-    587,
-    33,
-    23,
-    70
-   ],
-   [
-    19488,
-    675,
-    623,
+    16800,
+    680,
+    571,
     32,
-    28,
-    120
+    20,
+    32
+   ],
+   [
+    18000,
+    678,
+    612,
+    32,
+    26,
+    101
    ]
   ],
   "branches": [],
   "story": "THE KITCHEN NEVER CLOSES. THE ORDER IS LATE.",
   "rule": {
    "kind": "spill",
-   "s": 11400,
-   "len": 1600
+   "s": 10700,
+   "len": 1500
   }
  },
  {
@@ -4603,30 +4494,15 @@ window.DOMINO_EDITOR_STAGES = [
   "track": "T4",
   "demo": true,
   "loop": {
-   "kind": "waypoints",
-   "points": [
-    [
-     -1000,
-     2200
-    ],
-    [
-     2500,
-     2200
-    ],
-    [
-     2500,
-     -2200
-    ],
-    [
-     -2500,
-     -2200
-    ],
-    [
-     -2500,
-     2200
-    ]
+   "kind": "rounded_rect",
+   "rect": [
+    -2500,
+    -2200,
+    2500,
+    2200
    ],
-   "fillet": 0,
+   "r": 1183,
+   "start_x": -1000,
    "lane": 220,
    "heights": {
     "mode": "const",
@@ -4665,7 +4541,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -488,
+    "x": -489,
     "y": 0,
     "z": 1696,
     "model": 3,
@@ -4673,7 +4549,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -168,
+    "x": -170,
     "y": 0,
     "z": 1664,
     "model": 4,
@@ -4681,7 +4557,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 152,
+    "x": 150,
     "y": 0,
     "z": 1632,
     "model": 6,
@@ -4689,7 +4565,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 472,
+    "x": 469,
     "y": 0,
     "z": 1769,
     "model": 8,
@@ -4697,7 +4573,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1112,
+    "x": 1108,
     "y": 0,
     "z": 1705,
     "model": 5,
@@ -4705,33 +4581,57 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1432,
+    "x": 1371,
     "y": 0,
-    "z": 1673,
+    "z": 1670,
     "model": 2,
-    "angle": 180,
+    "angle": 186,
     "variant": 0
    },
    {
-    "x": 1752,
+    "x": 1532,
     "y": 0,
-    "z": 1640,
+    "z": 1602,
     "model": 3,
-    "angle": 180,
+    "angle": 202,
     "variant": 0
    },
    {
-    "x": 2072,
+    "x": 1660,
     "y": 0,
-    "z": 1608,
+    "z": 1498,
     "model": 4,
-    "angle": 180,
+    "angle": 217,
+    "variant": 0
+   },
+   {
+    "x": 1886,
+    "y": 0,
+    "z": 1473,
+    "model": 6,
+    "angle": 233,
+    "variant": 0
+   },
+   {
+    "x": 1957,
+    "y": 0,
+    "z": 1293,
+    "model": 8,
+    "angle": 248,
+    "variant": 0
+   },
+   {
+    "x": 1975,
+    "y": 0,
+    "z": 1108,
+    "model": 7,
+    "angle": 263,
     "variant": 0
    },
    {
     "x": 1949,
     "y": 0,
-    "z": 1348,
+    "z": 848,
     "model": 5,
     "angle": 270,
     "variant": 0
@@ -4739,7 +4639,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 1916,
     "y": 0,
-    "z": 1028,
+    "z": 529,
     "model": 2,
     "angle": 270,
     "variant": 0
@@ -4747,7 +4647,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 2054,
     "y": 0,
-    "z": 708,
+    "z": 209,
     "model": 3,
     "angle": 270,
     "variant": 0
@@ -4755,7 +4655,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 2022,
     "y": 0,
-    "z": 388,
+    "z": -110,
     "model": 4,
     "angle": 270,
     "variant": 0
@@ -4763,7 +4663,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 1990,
     "y": 0,
-    "z": 68,
+    "z": -429,
     "model": 6,
     "angle": 270,
     "variant": 0
@@ -4771,7 +4671,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 1957,
     "y": 0,
-    "z": -252,
+    "z": -749,
     "model": 8,
     "angle": 270,
     "variant": 0
@@ -4779,37 +4679,61 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 1925,
     "y": 0,
-    "z": -572,
+    "z": -1036,
     "model": 7,
-    "angle": 270,
+    "angle": 273,
     "variant": 0
    },
    {
-    "x": 2063,
+    "x": 2028,
     "y": 0,
-    "z": -892,
+    "z": -1241,
     "model": 5,
-    "angle": 270,
+    "angle": 289,
     "variant": 0
    },
    {
-    "x": 2030,
+    "x": 1916,
     "y": 0,
-    "z": -1212,
+    "z": -1405,
     "model": 2,
-    "angle": 270,
+    "angle": 304,
     "variant": 0
    },
    {
-    "x": 1998,
+    "x": 1770,
     "y": 0,
-    "z": -1532,
+    "z": -1526,
     "model": 3,
-    "angle": 270,
+    "angle": 320,
     "variant": 0
    },
    {
-    "x": 1568,
+    "x": 1604,
+    "y": 0,
+    "z": -1599,
+    "model": 4,
+    "angle": 335,
+    "variant": 0
+   },
+   {
+    "x": 1433,
+    "y": 0,
+    "z": -1622,
+    "model": 6,
+    "angle": 351,
+    "variant": 0
+   },
+   {
+    "x": 1208,
+    "y": 0,
+    "z": -1601,
+    "model": 8,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 569,
     "y": 0,
     "z": -1707,
     "model": 5,
@@ -4817,7 +4741,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1248,
+    "x": 249,
     "y": 0,
     "z": -1674,
     "model": 2,
@@ -4825,7 +4749,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 928,
+    "x": -70,
     "y": 0,
     "z": -1642,
     "model": 3,
@@ -4833,7 +4757,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 608,
+    "x": -389,
     "y": 0,
     "z": -1610,
     "model": 4,
@@ -4841,7 +4765,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 288,
+    "x": -709,
     "y": 0,
     "z": -1747,
     "model": 6,
@@ -4849,7 +4773,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -32,
+    "x": -1028,
     "y": 0,
     "z": -1715,
     "model": 8,
@@ -4857,57 +4781,81 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -352,
+    "x": -1327,
     "y": 0,
     "z": -1683,
     "model": 7,
-    "angle": 0,
+    "angle": 2,
     "variant": 0
    },
    {
-    "x": -672,
+    "x": -1495,
     "y": 0,
-    "z": -1650,
+    "z": -1625,
     "model": 5,
-    "angle": 0,
+    "angle": 18,
     "variant": 0
    },
    {
-    "x": -992,
+    "x": -1633,
     "y": 0,
-    "z": -1618,
+    "z": -1529,
     "model": 2,
-    "angle": 0,
+    "angle": 33,
     "variant": 0
    },
    {
-    "x": -1312,
+    "x": -1861,
     "y": 0,
-    "z": -1756,
+    "z": -1517,
     "model": 3,
-    "angle": 0,
+    "angle": 49,
     "variant": 0
    },
    {
-    "x": -1632,
+    "x": -1946,
     "y": 0,
-    "z": -1724,
+    "z": -1340,
     "model": 4,
-    "angle": 0,
+    "angle": 64,
     "variant": 0
    },
    {
-    "x": -1952,
+    "x": -1977,
     "y": 0,
-    "z": -1691,
+    "z": -1154,
     "model": 6,
-    "angle": 0,
+    "angle": 80,
+    "variant": 0
+   },
+   {
+    "x": -1959,
+    "y": 0,
+    "z": -928,
+    "model": 8,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": -1927,
+    "y": 0,
+    "z": -609,
+    "model": 7,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": -2064,
+    "y": 0,
+    "z": -289,
+    "model": 5,
+    "angle": 90,
     "variant": 0
    },
    {
     "x": -2032,
     "y": 0,
-    "z": -1468,
+    "z": 30,
     "model": 2,
     "angle": 90,
     "variant": 0
@@ -4915,7 +4863,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -2000,
     "y": 0,
-    "z": -1148,
+    "z": 350,
     "model": 3,
     "angle": 90,
     "variant": 0
@@ -4923,7 +4871,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -1967,
     "y": 0,
-    "z": -828,
+    "z": 669,
     "model": 4,
     "angle": 90,
     "variant": 0
@@ -4931,85 +4879,53 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -1935,
     "y": 0,
-    "z": -508,
+    "z": 988,
     "model": 6,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": -1903,
+    "x": -1887,
     "y": 0,
-    "z": -188,
+    "z": 1152,
     "model": 8,
-    "angle": 90,
+    "angle": 105,
     "variant": 0
    },
    {
-    "x": -2008,
+    "x": -1810,
     "y": 0,
-    "z": 452,
+    "z": 1501,
     "model": 5,
-    "angle": 90,
+    "angle": 136,
     "variant": 0
    },
    {
-    "x": -1976,
+    "x": -1648,
     "y": 0,
-    "z": 772,
+    "z": 1587,
     "model": 2,
-    "angle": 90,
+    "angle": 151,
     "variant": 0
    },
    {
-    "x": -1944,
+    "x": -1476,
     "y": 0,
-    "z": 1092,
+    "z": 1623,
     "model": 3,
-    "angle": 90,
+    "angle": 167,
     "variant": 0
    },
    {
-    "x": -1911,
+    "x": -1287,
     "y": 0,
-    "z": 1412,
-    "model": 4,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -2049,
-    "y": 0,
-    "z": 1732,
-    "model": 6,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -1688,
-    "y": 0,
-    "z": 1620,
-    "model": 2,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -1368,
-    "y": 0,
-    "z": 1758,
-    "model": 3,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -1048,
-    "y": 0,
-    "z": 1725,
+    "z": 1611,
     "model": 4,
     "angle": 180,
     "variant": 0
    },
    {
-    "x": -680,
+    "x": -681,
     "y": 0,
     "z": 2721,
     "model": 2,
@@ -5017,7 +4933,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -264,
+    "x": -265,
     "y": 0,
     "z": 2713,
     "model": 3,
@@ -5025,7 +4941,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 152,
+    "x": 150,
     "y": 0,
     "z": 2706,
     "model": 4,
@@ -5033,7 +4949,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 568,
+    "x": 565,
     "y": 0,
     "z": 2698,
     "model": 6,
@@ -5041,7 +4957,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 984,
+    "x": 980,
     "y": 0,
     "z": 2691,
     "model": 2,
@@ -5049,49 +4965,49 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1400,
+    "x": 1434,
     "y": 0,
-    "z": 2684,
+    "z": 2679,
     "model": 3,
-    "angle": 0,
+    "angle": 5,
     "variant": 0
    },
    {
-    "x": 1816,
+    "x": 1996,
     "y": 0,
-    "z": 2676,
+    "z": 2531,
     "model": 4,
-    "angle": 0,
+    "angle": 25,
     "variant": 0
    },
    {
-    "x": 2232,
+    "x": 2470,
     "y": 0,
-    "z": 2669,
+    "z": 2200,
     "model": 6,
-    "angle": 0,
+    "angle": 45,
     "variant": 0
    },
    {
-    "x": 2961,
+    "x": 2799,
     "y": 0,
-    "z": 2052,
+    "z": 1729,
     "model": 2,
-    "angle": 90,
+    "angle": 65,
     "variant": 0
    },
    {
-    "x": 2954,
+    "x": 2946,
     "y": 0,
-    "z": 1636,
+    "z": 1175,
     "model": 3,
-    "angle": 90,
+    "angle": 85,
     "variant": 0
    },
    {
     "x": 2947,
     "y": 0,
-    "z": 1220,
+    "z": 721,
     "model": 4,
     "angle": 90,
     "variant": 0
@@ -5099,7 +5015,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 2939,
     "y": 0,
-    "z": 804,
+    "z": 305,
     "model": 6,
     "angle": 90,
     "variant": 0
@@ -5107,7 +5023,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 2932,
     "y": 0,
-    "z": 388,
+    "z": -110,
     "model": 2,
     "angle": 90,
     "variant": 0
@@ -5115,7 +5031,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 3064,
     "y": 0,
-    "z": -28,
+    "z": -525,
     "model": 3,
     "angle": 90,
     "variant": 0
@@ -5123,45 +5039,45 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 3057,
     "y": 0,
-    "z": -444,
+    "z": -940,
     "model": 4,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": 3049,
+    "x": 2977,
     "y": 0,
-    "z": -860,
+    "z": -1513,
     "model": 6,
-    "angle": 90,
+    "angle": 107,
     "variant": 0
    },
    {
-    "x": 3042,
+    "x": 2699,
     "y": 0,
-    "z": -1276,
+    "z": -2049,
     "model": 2,
-    "angle": 90,
+    "angle": 127,
     "variant": 0
    },
    {
-    "x": 3035,
+    "x": 2256,
     "y": 0,
-    "z": -1692,
+    "z": -2455,
     "model": 3,
-    "angle": 90,
+    "angle": 147,
     "variant": 0
    },
    {
-    "x": 3027,
+    "x": 1702,
     "y": 0,
-    "z": -2108,
+    "z": -2683,
     "model": 4,
-    "angle": 90,
+    "angle": 168,
     "variant": 0
    },
    {
-    "x": 2176,
+    "x": 1176,
     "y": 0,
     "z": -2720,
     "model": 6,
@@ -5169,7 +5085,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1760,
+    "x": 760,
     "y": 0,
     "z": -2712,
     "model": 2,
@@ -5177,7 +5093,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1344,
+    "x": 345,
     "y": 0,
     "z": -2705,
     "model": 3,
@@ -5185,7 +5101,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 928,
+    "x": -70,
     "y": 0,
     "z": -2697,
     "model": 4,
@@ -5193,7 +5109,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 512,
+    "x": -485,
     "y": 0,
     "z": -2690,
     "model": 6,
@@ -5201,7 +5117,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 96,
+    "x": -900,
     "y": 0,
     "z": -2683,
     "model": 2,
@@ -5209,57 +5125,57 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -320,
+    "x": -1322,
     "y": 0,
     "z": -2675,
     "model": 3,
-    "angle": 180,
+    "angle": 181,
     "variant": 0
    },
    {
-    "x": -736,
+    "x": -1889,
     "y": 0,
-    "z": -2668,
+    "z": -2566,
     "model": 4,
-    "angle": 180,
+    "angle": 201,
     "variant": 0
    },
    {
-    "x": -1152,
+    "x": -2382,
     "y": 0,
-    "z": -2660,
+    "z": -2269,
     "model": 6,
-    "angle": 180,
+    "angle": 221,
     "variant": 0
    },
    {
-    "x": -1568,
+    "x": -2741,
     "y": 0,
-    "z": -2653,
+    "z": -1823,
     "model": 2,
-    "angle": 180,
+    "angle": 241,
     "variant": 0
    },
    {
-    "x": -1984,
+    "x": -2924,
     "y": 0,
-    "z": -2646,
+    "z": -1283,
     "model": 3,
-    "angle": 180,
+    "angle": 261,
     "variant": 0
    },
    {
-    "x": -2400,
+    "x": -2938,
     "y": 0,
-    "z": -2638,
+    "z": -800,
     "model": 4,
-    "angle": 180,
+    "angle": 270,
     "variant": 0
    },
    {
     "x": -2931,
     "y": 0,
-    "z": -1884,
+    "z": -385,
     "model": 6,
     "angle": 270,
     "variant": 0
@@ -5267,7 +5183,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -3063,
     "y": 0,
-    "z": -1468,
+    "z": 30,
     "model": 2,
     "angle": 270,
     "variant": 0
@@ -5275,7 +5191,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -3056,
     "y": 0,
-    "z": -1052,
+    "z": 445,
     "model": 3,
     "angle": 270,
     "variant": 0
@@ -5283,88 +5199,48 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -3048,
     "y": 0,
-    "z": -636,
+    "z": 861,
     "model": 4,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": -3041,
+    "x": -2998,
     "y": 0,
-    "z": -220,
+    "z": 1398,
     "model": 6,
-    "angle": 270,
+    "angle": 283,
     "variant": 0
    },
    {
-    "x": -3034,
+    "x": -2759,
     "y": 0,
-    "z": 196,
+    "z": 1949,
     "model": 2,
-    "angle": 270,
+    "angle": 303,
     "variant": 0
    },
    {
-    "x": -3026,
+    "x": -2346,
     "y": 0,
-    "z": 612,
+    "z": 2382,
     "model": 3,
-    "angle": 270,
+    "angle": 324,
     "variant": 0
    },
    {
-    "x": -3019,
+    "x": -1812,
     "y": 0,
-    "z": 1028,
+    "z": 2645,
     "model": 4,
-    "angle": 270,
+    "angle": 344,
     "variant": 0
    },
    {
-    "x": -3011,
+    "x": -1256,
     "y": 0,
-    "z": 1444,
+    "z": 2711,
     "model": 6,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -3004,
-    "y": 0,
-    "z": 1860,
-    "model": 2,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -2424,
-    "y": 0,
-    "z": 2696,
-    "model": 3,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -2008,
-    "y": 0,
-    "z": 2689,
-    "model": 4,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -1592,
-    "y": 0,
-    "z": 2682,
-    "model": 6,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -1176,
-    "y": 0,
-    "z": 2674,
-    "model": 2,
     "angle": 0,
     "variant": 0
    },
@@ -5393,7 +5269,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1000,
+    "x": 900,
     "y": 0,
     "z": 1900,
     "model": 6,
@@ -5401,51 +5277,43 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1400,
+    "x": 1300,
     "y": 0,
     "z": 1900,
     "model": 6,
-    "angle": 180,
+    "angle": 183,
     "variant": 0
    },
    {
-    "x": 1800,
+    "x": 1600,
     "y": 0,
-    "z": 1900,
+    "z": 1800,
     "model": 6,
-    "angle": 180,
+    "angle": 203,
     "variant": 0
    },
    {
-    "x": 2200,
-    "y": 0,
-    "z": 1900,
-    "model": 6,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 2200,
-    "y": 0,
-    "z": 2100,
-    "model": 6,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 2200,
+    "x": 1900,
     "y": 0,
     "z": 1700,
     "model": 6,
-    "angle": 270,
+    "angle": 223,
+    "variant": 0
+   },
+   {
+    "x": 2100,
+    "y": 0,
+    "z": 1400,
+    "model": 6,
+    "angle": 243,
     "variant": 0
    },
    {
     "x": 2200,
     "y": 0,
-    "z": 1300,
+    "z": 1100,
     "model": 6,
-    "angle": 270,
+    "angle": 263,
     "variant": 0
    },
    {
@@ -5459,7 +5327,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 2200,
     "y": 0,
-    "z": 400,
+    "z": 300,
     "model": 6,
     "angle": 270,
     "variant": 0
@@ -5467,7 +5335,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 2200,
     "y": 0,
-    "z": 0,
+    "z": -100,
     "model": 6,
     "angle": 270,
     "variant": 0
@@ -5475,7 +5343,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 2200,
     "y": 0,
-    "z": -400,
+    "z": -500,
     "model": 6,
     "angle": 270,
     "variant": 0
@@ -5483,7 +5351,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 2200,
     "y": 0,
-    "z": -800,
+    "z": -900,
     "model": 6,
     "angle": 270,
     "variant": 0
@@ -5493,43 +5361,27 @@ window.DOMINO_EDITOR_STAGES = [
     "y": 0,
     "z": -1200,
     "model": 6,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 2200,
-    "y": 0,
-    "z": -1700,
-    "model": 6,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 2200,
-    "y": 0,
-    "z": -2100,
-    "model": 6,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 2200,
-    "y": 0,
-    "z": -1900,
-    "model": 6,
-    "angle": 0,
+    "angle": 286,
     "variant": 0
    },
    {
     "x": 1800,
     "y": 0,
-    "z": -1900,
+    "z": -1700,
     "model": 6,
-    "angle": 0,
+    "angle": 326,
     "variant": 0
    },
    {
-    "x": 1400,
+    "x": 1500,
+    "y": 0,
+    "z": -1900,
+    "model": 6,
+    "angle": 346,
+    "variant": 0
+   },
+   {
+    "x": 1200,
     "y": 0,
     "z": -1900,
     "model": 6,
@@ -5537,7 +5389,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1000,
+    "x": 800,
     "y": 0,
     "z": -1900,
     "model": 6,
@@ -5545,7 +5397,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 500,
+    "x": 400,
     "y": 0,
     "z": -1900,
     "model": 6,
@@ -5553,7 +5405,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 100,
+    "x": 0,
     "y": 0,
     "z": -1900,
     "model": 6,
@@ -5561,7 +5413,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -300,
+    "x": -500,
     "y": 0,
     "z": -1900,
     "model": 6,
@@ -5569,7 +5421,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -700,
+    "x": -900,
     "y": 0,
     "z": -1900,
     "model": 6,
@@ -5577,7 +5429,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -1100,
+    "x": -1300,
     "y": 0,
     "z": -1900,
     "model": 6,
@@ -5585,49 +5437,41 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -1500,
+    "x": -1600,
     "y": 0,
     "z": -1900,
     "model": 6,
-    "angle": 0,
+    "angle": 19,
     "variant": 0
    },
    {
-    "x": -2000,
+    "x": -1900,
     "y": 0,
-    "z": -1900,
+    "z": -1700,
     "model": 6,
-    "angle": 0,
+    "angle": 39,
     "variant": 0
    },
    {
-    "x": -2400,
-    "y": 0,
-    "z": -1900,
-    "model": 6,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -2200,
-    "y": 0,
-    "z": -1900,
-    "model": 6,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -2200,
+    "x": -2100,
     "y": 0,
     "z": -1500,
     "model": 6,
-    "angle": 90,
+    "angle": 59,
     "variant": 0
    },
    {
     "x": -2200,
     "y": 0,
-    "z": -1100,
+    "z": -1200,
+    "model": 6,
+    "angle": 80,
+    "variant": 0
+   },
+   {
+    "x": -2200,
+    "y": 0,
+    "z": -800,
     "model": 6,
     "angle": 90,
     "variant": 0
@@ -5635,7 +5479,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -2200,
     "y": 0,
-    "z": -700,
+    "z": -400,
     "model": 6,
     "angle": 90,
     "variant": 0
@@ -5643,7 +5487,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -2200,
     "y": 0,
-    "z": -300,
+    "z": 0,
     "model": 6,
     "angle": 90,
     "variant": 0
@@ -5651,7 +5495,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -2200,
     "y": 0,
-    "z": 200,
+    "z": 400,
     "model": 6,
     "angle": 90,
     "variant": 0
@@ -5659,7 +5503,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -2200,
     "y": 0,
-    "z": 600,
+    "z": 800,
     "model": 6,
     "angle": 90,
     "variant": 0
@@ -5667,17 +5511,49 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -2200,
     "y": 0,
-    "z": 1000,
+    "z": 1200,
     "model": 6,
-    "angle": 90,
+    "angle": 102,
     "variant": 0
    },
    {
-    "x": -2200,
+    "x": -2100,
     "y": 0,
-    "z": 1400,
+    "z": 1500,
     "model": 6,
-    "angle": 90,
+    "angle": 122,
+    "variant": 0
+   },
+   {
+    "x": -1900,
+    "y": 0,
+    "z": 1700,
+    "model": 6,
+    "angle": 142,
+    "variant": 0
+   },
+   {
+    "x": -1600,
+    "y": 0,
+    "z": 1900,
+    "model": 6,
+    "angle": 162,
+    "variant": 0
+   },
+   {
+    "x": -1300,
+    "y": 0,
+    "z": 1900,
+    "model": 6,
+    "angle": 180,
+    "variant": 0
+   },
+   {
+    "x": -600,
+    "y": 0,
+    "z": 2500,
+    "model": 6,
+    "angle": 0,
     "variant": 0
    }
   ],
@@ -5685,7 +5561,7 @@ window.DOMINO_EDITOR_STAGES = [
   "tricks": [
    {
     "name": "PINBALL FLIPPER",
-    "s": 1824,
+    "s": 1600,
     "lat": 0,
     "prop": 9,
     "refund": 30,
@@ -5705,7 +5581,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "CLAW MACHINE",
-    "s": 3680,
+    "s": 3300,
     "lat": 90,
     "prop": 10,
     "refund": 34,
@@ -5725,7 +5601,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "DANCE PAD",
-    "s": 5536,
+    "s": 4900,
     "lat": -90,
     "prop": 11,
     "refund": 38,
@@ -5745,7 +5621,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "AIR HOCKEY",
-    "s": 7392,
+    "s": 6600,
     "lat": 70,
     "prop": 12,
     "refund": 30,
@@ -5765,7 +5641,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "BOWLING ALLEY",
-    "s": 14816,
+    "s": 13200,
     "lat": 100,
     "prop": 17,
     "refund": 34,
@@ -5785,7 +5661,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "WHACK-A-MOLE",
-    "s": 16672,
+    "s": 14900,
     "lat": 0,
     "prop": 13,
     "refund": 38,
@@ -5805,7 +5681,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "HIGH-SCORE BOARD",
-    "s": 12960,
+    "s": 11600,
     "lat": -40,
     "prop": 14,
     "refund": 30,
@@ -5825,7 +5701,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "CHANGE MACHINE",
-    "s": 9248,
+    "s": 8300,
     "lat": -70,
     "prop": 15,
     "refund": 16,
@@ -5845,7 +5721,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "JOYSTICK",
-    "s": 11104,
+    "s": 9900,
     "lat": 40,
     "prop": 16,
     "refund": 16,
@@ -5866,59 +5742,59 @@ window.DOMINO_EDITOR_STAGES = [
   ],
   "tiles": [
    {
-    "s": 896,
+    "s": 800,
     "lat": 0,
     "kind": "recover"
    },
    {
-    "s": 2752,
+    "s": 2500,
     "lat": 100,
     "kind": "recover"
    },
    {
-    "s": 4608,
+    "s": 4100,
     "lat": -100,
     "kind": "recover"
    },
    {
-    "s": 6464,
+    "s": 5800,
     "lat": 100,
     "kind": "reset"
    },
    {
-    "s": 8320,
+    "s": 7400,
     "lat": -100,
     "kind": "reset"
    },
    {
-    "s": 10176,
+    "s": 9100,
     "lat": 0,
     "kind": "accel"
    },
    {
-    "s": 12032,
+    "s": 10700,
     "lat": 100,
     "kind": "decel"
    },
    {
-    "s": 13888,
+    "s": 12400,
     "lat": -100,
     "kind": "hint"
    },
    {
-    "s": 5900,
+    "s": 5300,
     "lat": 0,
     "kind": "hint"
    },
    {
-    "s": 13300,
+    "s": 11900,
     "lat": 0,
     "kind": "hint"
    }
   ],
   "intruder": {
-   "lo": 6400,
-   "hi": 8400,
+   "lo": 5700,
+   "hi": 7500,
    "lat": 100
   },
   "ranks": [
@@ -5983,7 +5859,7 @@ window.DOMINO_EDITOR_STAGES = [
     170
    ],
    [
-    784,
+    700,
     668,
     648,
     32,
@@ -5991,7 +5867,7 @@ window.DOMINO_EDITOR_STAGES = [
     168
    ],
    [
-    1568,
+    1400,
     667,
     647,
     32,
@@ -5999,31 +5875,31 @@ window.DOMINO_EDITOR_STAGES = [
     167
    ],
    [
-    2352,
-    665,
-    645,
+    2100,
+    664,
+    644,
     32,
     32,
     165
    ],
    [
-    3136,
-    653,
-    635,
-    33,
+    2800,
+    660,
+    641,
+    32,
     31,
     163
    ],
    [
-    3920,
-    662,
-    642,
+    3500,
+    659,
+    639,
     32,
     31,
     162
    ],
    [
-    4704,
+    4200,
     660,
     640,
     32,
@@ -6031,7 +5907,7 @@ window.DOMINO_EDITOR_STAGES = [
     160
    ],
    [
-    5488,
+    4900,
     665,
     618,
     32,
@@ -6039,7 +5915,7 @@ window.DOMINO_EDITOR_STAGES = [
     137
    ],
    [
-    6272,
+    5600,
     670,
     597,
     32,
@@ -6047,31 +5923,31 @@ window.DOMINO_EDITOR_STAGES = [
     113
    ],
    [
-    7056,
-    675,
-    575,
+    6300,
+    672,
+    573,
     32,
     26,
     90
    ],
    [
-    7840,
-    670,
-    545,
-    33,
+    7000,
+    677,
+    551,
+    32,
     25,
     67
    ],
    [
-    8624,
-    685,
-    532,
+    7700,
+    682,
+    529,
     32,
     24,
     43
    ],
    [
-    9408,
+    8400,
     690,
     510,
     32,
@@ -6079,7 +5955,7 @@ window.DOMINO_EDITOR_STAGES = [
     20
    ],
    [
-    10192,
+    9100,
     692,
     508,
     32,
@@ -6087,7 +5963,7 @@ window.DOMINO_EDITOR_STAGES = [
     -1
    ],
    [
-    10976,
+    9800,
     693,
     507,
     32,
@@ -6095,31 +5971,31 @@ window.DOMINO_EDITOR_STAGES = [
     -22
    ],
    [
-    11760,
-    695,
-    505,
+    10500,
+    694,
+    504,
     32,
     15,
     -42
    ],
    [
-    12544,
-    687,
-    495,
+    11200,
+    694,
+    501,
     32,
     13,
     -63
    ],
    [
-    13328,
-    698,
-    502,
+    11900,
+    695,
+    499,
     31,
     10,
     -84
    ],
    [
-    14112,
+    12600,
     700,
     500,
     31,
@@ -6127,7 +6003,7 @@ window.DOMINO_EDITOR_STAGES = [
     -105
    ],
    [
-    14896,
+    13300,
     695,
     525,
     31,
@@ -6135,7 +6011,7 @@ window.DOMINO_EDITOR_STAGES = [
     -59
    ],
    [
-    15680,
+    14000,
     690,
     550,
     31,
@@ -6143,25 +6019,25 @@ window.DOMINO_EDITOR_STAGES = [
     -13
    ],
    [
-    16464,
-    685,
-    575,
+    14700,
+    682,
+    573,
     32,
     20,
     32
    ],
    [
-    17248,
-    670,
-    592,
-    33,
+    15400,
+    677,
+    598,
+    32,
     24,
     78
    ],
    [
-    18032,
-    675,
-    625,
+    16100,
+    672,
+    623,
     32,
     28,
     124
@@ -6186,30 +6062,15 @@ window.DOMINO_EDITOR_STAGES = [
   "track": "T5",
   "demo": true,
   "loop": {
-   "kind": "waypoints",
-   "points": [
-    [
-     -2200,
-     1000
-    ],
-    [
-     4300,
-     1000
-    ],
-    [
-     4300,
-     -1000
-    ],
-    [
-     -4300,
-     -1000
-    ],
-    [
-     -4300,
-     1000
-    ]
+   "kind": "rounded_rect",
+   "rect": [
+    -4300,
+    -1000,
+    4300,
+    1000
    ],
-   "fillet": 0,
+   "r": 717,
+   "start_x": -2200,
    "lane": 220,
    "heights": {
     "mode": "const",
@@ -6248,7 +6109,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -1720,
+    "x": -1721,
     "y": 0,
     "z": 472,
     "model": 3,
@@ -6256,7 +6117,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -1400,
+    "x": -1401,
     "y": 0,
     "z": 436,
     "model": 4,
@@ -6264,7 +6125,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -1080,
+    "x": -1082,
     "y": 0,
     "z": 400,
     "model": 6,
@@ -6272,7 +6133,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -760,
+    "x": -762,
     "y": 0,
     "z": 554,
     "model": 7,
@@ -6280,7 +6141,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -440,
+    "x": -443,
     "y": 0,
     "z": 518,
     "model": 5,
@@ -6288,7 +6149,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -120,
+    "x": -123,
     "y": 0,
     "z": 482,
     "model": 9,
@@ -6296,7 +6157,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 200,
+    "x": 196,
     "y": 0,
     "z": 446,
     "model": 8,
@@ -6304,7 +6165,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 520,
+    "x": 516,
     "y": 0,
     "z": 410,
     "model": 2,
@@ -6312,7 +6173,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1160,
+    "x": 1155,
     "y": 0,
     "z": 527,
     "model": 4,
@@ -6320,7 +6181,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1480,
+    "x": 1474,
     "y": 0,
     "z": 491,
     "model": 6,
@@ -6328,7 +6189,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1800,
+    "x": 1794,
     "y": 0,
     "z": 455,
     "model": 7,
@@ -6336,7 +6197,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 2120,
+    "x": 2113,
     "y": 0,
     "z": 419,
     "model": 5,
@@ -6344,7 +6205,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 2440,
+    "x": 2433,
     "y": 0,
     "z": 383,
     "model": 9,
@@ -6352,7 +6213,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 2760,
+    "x": 2752,
     "y": 0,
     "z": 537,
     "model": 8,
@@ -6360,7 +6221,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 3080,
+    "x": 3072,
     "y": 0,
     "z": 501,
     "model": 2,
@@ -6368,7 +6229,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 3400,
+    "x": 3391,
     "y": 0,
     "z": 465,
     "model": 3,
@@ -6376,39 +6237,63 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 3720,
+    "x": 3596,
     "y": 0,
     "z": 429,
     "model": 4,
-    "angle": 180,
+    "angle": 191,
+    "variant": 0
+   },
+   {
+    "x": 3809,
+    "y": 0,
+    "z": 419,
+    "model": 7,
+    "angle": 243,
     "variant": 0
    },
    {
     "x": 3774,
     "y": 0,
-    "z": 300,
+    "z": 3,
     "model": 9,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": 3738,
+    "x": 3739,
     "y": 0,
-    "z": -20,
+    "z": -278,
     "model": 8,
-    "angle": 270,
+    "angle": 274,
     "variant": 0
    },
    {
-    "x": 3702,
+    "x": 3748,
     "y": 0,
-    "z": -340,
-    "model": 2,
-    "angle": 270,
+    "z": -490,
+    "model": 3,
+    "angle": 325,
     "variant": 0
    },
    {
-    "x": 3360,
+    "x": 3398,
+    "y": 0,
+    "z": -484,
+    "model": 6,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 3079,
+    "y": 0,
+    "z": -448,
+    "model": 7,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 2759,
     "y": 0,
     "z": -412,
     "model": 5,
@@ -6416,7 +6301,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 3040,
+    "x": 2440,
     "y": 0,
     "z": -565,
     "model": 9,
@@ -6424,7 +6309,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 2720,
+    "x": 2120,
     "y": 0,
     "z": -529,
     "model": 8,
@@ -6432,7 +6317,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 2400,
+    "x": 1801,
     "y": 0,
     "z": -493,
     "model": 2,
@@ -6440,7 +6325,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 2080,
+    "x": 1481,
     "y": 0,
     "z": -457,
     "model": 3,
@@ -6448,7 +6333,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1760,
+    "x": 1162,
     "y": 0,
     "z": -421,
     "model": 4,
@@ -6456,7 +6341,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1440,
+    "x": 842,
     "y": 0,
     "z": -385,
     "model": 6,
@@ -6464,7 +6349,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1120,
+    "x": 523,
     "y": 0,
     "z": -539,
     "model": 7,
@@ -6472,7 +6357,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 800,
+    "x": 203,
     "y": 0,
     "z": -503,
     "model": 5,
@@ -6480,7 +6365,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 480,
+    "x": -116,
     "y": 0,
     "z": -467,
     "model": 9,
@@ -6488,7 +6373,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 160,
+    "x": -436,
     "y": 0,
     "z": -431,
     "model": 8,
@@ -6496,7 +6381,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -160,
+    "x": -755,
     "y": 0,
     "z": -394,
     "model": 2,
@@ -6504,7 +6389,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -800,
+    "x": -1394,
     "y": 0,
     "z": -512,
     "model": 4,
@@ -6512,7 +6397,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -1120,
+    "x": -1714,
     "y": 0,
     "z": -476,
     "model": 6,
@@ -6520,7 +6405,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -1440,
+    "x": -2033,
     "y": 0,
     "z": -440,
     "model": 7,
@@ -6528,7 +6413,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -1760,
+    "x": -2353,
     "y": 0,
     "z": -404,
     "model": 5,
@@ -6536,7 +6421,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -2080,
+    "x": -2672,
     "y": 0,
     "z": -558,
     "model": 9,
@@ -6544,7 +6429,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -2400,
+    "x": -2992,
     "y": 0,
     "z": -522,
     "model": 8,
@@ -6552,7 +6437,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -2720,
+    "x": -3311,
     "y": 0,
     "z": -486,
     "model": 2,
@@ -6560,55 +6445,79 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -3040,
+    "x": -3582,
     "y": 0,
     "z": -450,
     "model": 3,
-    "angle": 0,
+    "angle": 5,
     "variant": 0
    },
    {
-    "x": -3360,
+    "x": -3810,
     "y": 0,
-    "z": -413,
-    "model": 4,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -3680,
-    "y": 0,
-    "z": -567,
+    "z": -454,
     "model": 6,
-    "angle": 0,
+    "angle": 56,
     "variant": 0
    },
    {
-    "x": -3723,
+    "x": -3795,
     "y": 0,
-    "z": -340,
-    "model": 8,
+    "z": -83,
+    "model": 5,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": -3687,
+    "x": -3759,
     "y": 0,
-    "z": -20,
+    "z": 236,
+    "model": 9,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": -3664,
+    "y": 0,
+    "z": 350,
     "model": 2,
-    "angle": 90,
+    "angle": 139,
     "variant": 0
    },
    {
-    "x": -3841,
+    "x": -3669,
     "y": 0,
-    "z": 300,
+    "z": 526,
     "model": 3,
-    "angle": 90,
+    "angle": 164,
     "variant": 0
    },
    {
-    "x": -3720,
+    "x": -3478,
+    "y": 0,
+    "z": 505,
+    "model": 4,
+    "angle": 180,
+    "variant": 0
+   },
+   {
+    "x": -3159,
+    "y": 0,
+    "z": 469,
+    "model": 6,
+    "angle": 180,
+    "variant": 0
+   },
+   {
+    "x": -2839,
+    "y": 0,
+    "z": 432,
+    "model": 7,
+    "angle": 180,
+    "variant": 0
+   },
+   {
+    "x": -2520,
     "y": 0,
     "z": 396,
     "model": 5,
@@ -6616,47 +6525,15 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -3400,
+    "x": -2085,
     "y": 0,
-    "z": 550,
-    "model": 9,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -3080,
-    "y": 0,
-    "z": 514,
-    "model": 8,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -2760,
-    "y": 0,
-    "z": 478,
-    "model": 2,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -2440,
-    "y": 0,
-    "z": 442,
-    "model": 3,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -2148,
-    "y": 0,
-    "z": 1502,
+    "z": 1592,
     "model": 3,
     "angle": 0,
     "variant": 0
    },
    {
-    "x": 2504,
+    "x": 2497,
     "y": 0,
     "z": 1507,
     "model": 3,
@@ -6664,7 +6541,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 3048,
+    "x": 3040,
     "y": 0,
     "z": 1454,
     "model": 9,
@@ -6672,47 +6549,55 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 3592,
+    "x": 3595,
     "y": 0,
-    "z": 1542,
+    "z": 1541,
     "model": 2,
-    "angle": 0,
+    "angle": 1,
     "variant": 0
    },
    {
-    "x": 4136,
+    "x": 4419,
     "y": 0,
-    "z": 1489,
+    "z": 1151,
     "model": 4,
-    "angle": 0,
+    "angle": 45,
+    "variant": 0
+   },
+   {
+    "x": 4751,
+    "y": 0,
+    "z": 338,
+    "model": 3,
+    "angle": 88,
     "variant": 0
    },
    {
     "x": 4823,
     "y": 0,
-    "z": 76,
+    "z": -220,
     "model": 9,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": 4770,
+    "x": 4507,
     "y": 0,
-    "z": -468,
+    "z": -1029,
     "model": 2,
-    "angle": 90,
+    "angle": 130,
     "variant": 0
    },
    {
-    "x": 4288,
+    "x": 3753,
     "y": 0,
-    "z": -1558,
+    "z": -1546,
     "model": 4,
-    "angle": 180,
+    "angle": 173,
     "variant": 0
    },
    {
-    "x": 3744,
+    "x": 3143,
     "y": 0,
     "z": -1505,
     "model": 3,
@@ -6720,7 +6605,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 3200,
+    "x": 2599,
     "y": 0,
     "z": -1452,
     "model": 9,
@@ -6728,7 +6613,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 2656,
+    "x": 2056,
     "y": 0,
     "z": -1539,
     "model": 2,
@@ -6736,7 +6621,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 2112,
+    "x": 1513,
     "y": 0,
     "z": -1487,
     "model": 4,
@@ -6744,7 +6629,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1024,
+    "x": 427,
     "y": 0,
     "z": -1521,
     "model": 9,
@@ -6752,7 +6637,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 480,
+    "x": -116,
     "y": 0,
     "z": -1468,
     "model": 2,
@@ -6760,7 +6645,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -64,
+    "x": -660,
     "y": 0,
     "z": -1555,
     "model": 4,
@@ -6768,7 +6653,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -608,
+    "x": -1203,
     "y": 0,
     "z": -1503,
     "model": 3,
@@ -6776,7 +6661,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -1152,
+    "x": -1746,
     "y": 0,
     "z": -1450,
     "model": 9,
@@ -6784,7 +6669,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -1696,
+    "x": -2289,
     "y": 0,
     "z": -1537,
     "model": 2,
@@ -6792,7 +6677,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -2240,
+    "x": -2832,
     "y": 0,
     "z": -1484,
     "model": 4,
@@ -6800,55 +6685,55 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -3328,
+    "x": -4151,
     "y": 0,
-    "z": -1519,
+    "z": -1381,
     "model": 9,
-    "angle": 180,
+    "angle": 208,
     "variant": 0
    },
    {
-    "x": -3872,
+    "x": -4700,
     "y": 0,
-    "z": -1466,
+    "z": -674,
     "model": 2,
-    "angle": 180,
+    "angle": 251,
     "variant": 0
    },
    {
     "x": -4853,
     "y": 0,
-    "z": -884,
+    "z": 13,
     "model": 4,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": -4800,
+    "x": -4709,
     "y": 0,
-    "z": -340,
+    "z": 745,
     "model": 3,
-    "angle": 270,
+    "angle": 293,
     "variant": 0
    },
    {
-    "x": -4748,
+    "x": -4062,
     "y": 0,
-    "z": 204,
+    "z": 1344,
     "model": 9,
-    "angle": 270,
+    "angle": 336,
     "variant": 0
    },
    {
-    "x": -4835,
+    "x": -3350,
     "y": 0,
-    "z": 748,
+    "z": 1535,
     "model": 2,
-    "angle": 270,
+    "angle": 0,
     "variant": 0
    },
    {
-    "x": -4008,
+    "x": -2807,
     "y": 0,
     "z": 1482,
     "model": 4,
@@ -6856,26 +6741,10 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -3464,
+    "x": -2264,
     "y": 0,
     "z": 1569,
     "model": 3,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -2920,
-    "y": 0,
-    "z": 1517,
-    "model": 9,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -2376,
-    "y": 0,
-    "z": 1464,
-    "model": 2,
     "angle": 0,
     "variant": 0
    },
@@ -6912,7 +6781,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -200,
+    "x": -300,
     "y": 0,
     "z": 700,
     "model": 4,
@@ -6992,63 +6861,39 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 3900,
-    "y": 0,
-    "z": 700,
-    "model": 4,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 4000,
-    "y": 0,
-    "z": 1000,
-    "model": 7,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 4000,
-    "y": 0,
-    "z": 100,
-    "model": 7,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 4000,
-    "y": 0,
-    "z": -300,
-    "model": 4,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 4000,
-    "y": 0,
-    "z": -700,
-    "model": 7,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 4200,
-    "y": 0,
-    "z": -700,
-    "model": 4,
-    "angle": 0,
-    "variant": 0
-   },
-   {
     "x": 3800,
     "y": 0,
-    "z": -700,
-    "model": 7,
-    "angle": 0,
+    "z": 700,
+    "model": 4,
+    "angle": 207,
     "variant": 0
    },
    {
-    "x": 3400,
+    "x": 4000,
+    "y": 0,
+    "z": 300,
+    "model": 4,
+    "angle": 270,
+    "variant": 0
+   },
+   {
+    "x": 4000,
+    "y": 0,
+    "z": -200,
+    "model": 7,
+    "angle": 270,
+    "variant": 0
+   },
+   {
+    "x": 4000,
+    "y": 0,
+    "z": -400,
+    "model": 4,
+    "angle": 294,
+    "variant": 0
+   },
+   {
+    "x": 3600,
     "y": 0,
     "z": -700,
     "model": 4,
@@ -7056,39 +6901,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 2900,
-    "y": 0,
-    "z": -700,
-    "model": 7,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 2500,
-    "y": 0,
-    "z": -700,
-    "model": 4,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 2100,
-    "y": 0,
-    "z": -700,
-    "model": 7,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 1700,
-    "y": 0,
-    "z": -700,
-    "model": 4,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 1300,
+    "x": 3200,
     "y": 0,
     "z": -700,
     "model": 7,
@@ -7096,7 +6909,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 900,
+    "x": 2800,
     "y": 0,
     "z": -700,
     "model": 4,
@@ -7104,7 +6917,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 400,
+    "x": 2300,
     "y": 0,
     "z": -700,
     "model": 7,
@@ -7112,7 +6925,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 0,
+    "x": 1900,
     "y": 0,
     "z": -700,
     "model": 4,
@@ -7120,7 +6933,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -400,
+    "x": 1500,
     "y": 0,
     "z": -700,
     "model": 7,
@@ -7128,7 +6941,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -800,
+    "x": 1100,
     "y": 0,
     "z": -700,
     "model": 4,
@@ -7136,7 +6949,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -1200,
+    "x": 700,
     "y": 0,
     "z": -700,
     "model": 7,
@@ -7144,7 +6957,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -1600,
+    "x": 300,
     "y": 0,
     "z": -700,
     "model": 4,
@@ -7152,7 +6965,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -2000,
+    "x": -100,
     "y": 0,
     "z": -700,
     "model": 7,
@@ -7160,7 +6973,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -2500,
+    "x": -600,
     "y": 0,
     "z": -700,
     "model": 4,
@@ -7168,7 +6981,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -2900,
+    "x": -1000,
     "y": 0,
     "z": -700,
     "model": 7,
@@ -7176,7 +6989,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -3300,
+    "x": -1400,
     "y": 0,
     "z": -700,
     "model": 4,
@@ -7184,11 +6997,51 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -4100,
+    "x": -1800,
+    "y": 0,
+    "z": -700,
+    "model": 7,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -2200,
     "y": 0,
     "z": -700,
     "model": 4,
     "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -2600,
+    "y": 0,
+    "z": -700,
+    "model": 7,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -3100,
+    "y": 0,
+    "z": -700,
+    "model": 4,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -3500,
+    "y": 0,
+    "z": -700,
+    "model": 7,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -3700,
+    "y": 0,
+    "z": -700,
+    "model": 4,
+    "angle": 26,
     "variant": 0
    },
    {
@@ -7210,45 +7063,29 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -4000,
     "y": 0,
-    "z": 500,
+    "z": 400,
     "model": 4,
-    "angle": 90,
+    "angle": 113,
     "variant": 0
    },
    {
-    "x": -4000,
+    "x": -3800,
     "y": 0,
-    "z": 900,
+    "z": 600,
     "model": 7,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -4000,
-    "y": 0,
-    "z": 700,
-    "model": 4,
-    "angle": 180,
+    "angle": 146,
     "variant": 0
    },
    {
     "x": -3600,
     "y": 0,
     "z": 700,
-    "model": 7,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -3100,
-    "y": 0,
-    "z": 700,
     "model": 4,
-    "angle": 180,
+    "angle": 179,
     "variant": 0
    },
    {
-    "x": -2700,
+    "x": -3200,
     "y": 0,
     "z": 700,
     "model": 7,
@@ -7256,11 +7093,35 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -2300,
+    "x": -2800,
     "y": 0,
     "z": 700,
     "model": 4,
     "angle": 180,
+    "variant": 0
+   },
+   {
+    "x": -2400,
+    "y": 0,
+    "z": 700,
+    "model": 7,
+    "angle": 180,
+    "variant": 0
+   },
+   {
+    "x": -1800,
+    "y": 0,
+    "z": 1300,
+    "model": 4,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -1400,
+    "y": 0,
+    "z": 1300,
+    "model": 7,
+    "angle": 0,
     "variant": 0
    }
   ],
@@ -7268,7 +7129,7 @@ window.DOMINO_EDITOR_STAGES = [
   "tricks": [
    {
     "name": "SANDCASTLE WAVE",
-    "s": 1984,
+    "s": 1900,
     "lat": 0,
     "prop": 10,
     "refund": 32,
@@ -7288,7 +7149,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "BEACH BALL",
-    "s": 4000,
+    "s": 3800,
     "lat": 90,
     "prop": 11,
     "refund": 36,
@@ -7308,7 +7169,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "ICE CREAM CART",
-    "s": 6016,
+    "s": 5700,
     "lat": -90,
     "prop": 12,
     "refund": 40,
@@ -7328,7 +7189,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "SURFBOARD SLIDE",
-    "s": 8000,
+    "s": 7500,
     "lat": 70,
     "prop": 13,
     "refund": 32,
@@ -7348,7 +7209,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "DECK CHAIR FOLD",
-    "s": 16032,
+    "s": 15100,
     "lat": 100,
     "prop": 14,
     "refund": 36,
@@ -7368,7 +7229,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "PIER CRANE",
-    "s": 18048,
+    "s": 17000,
     "lat": 0,
     "prop": 15,
     "refund": 40,
@@ -7388,7 +7249,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "GULL SWARM",
-    "s": 14016,
+    "s": 13200,
     "lat": -40,
     "prop": 16,
     "refund": 32,
@@ -7408,7 +7269,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "HOT DOG STAND",
-    "s": 10016,
+    "s": 9400,
     "lat": -70,
     "prop": 17,
     "refund": 20,
@@ -7428,7 +7289,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "LIFEGUARD CHAIR",
-    "s": 12032,
+    "s": 11300,
     "lat": 40,
     "prop": 18,
     "refund": 20,
@@ -7449,59 +7310,59 @@ window.DOMINO_EDITOR_STAGES = [
   ],
   "tiles": [
    {
-    "s": 992,
+    "s": 900,
     "lat": 0,
     "kind": "recover"
    },
    {
-    "s": 3008,
+    "s": 2800,
     "lat": 100,
     "kind": "recover"
    },
    {
-    "s": 4992,
+    "s": 4700,
     "lat": -100,
     "kind": "recover"
    },
    {
-    "s": 7008,
+    "s": 6600,
     "lat": 100,
     "kind": "reset"
    },
    {
-    "s": 9024,
+    "s": 8500,
     "lat": -100,
     "kind": "reset"
    },
    {
-    "s": 11008,
+    "s": 10400,
     "lat": 0,
     "kind": "accel"
    },
    {
-    "s": 13024,
+    "s": 12300,
     "lat": 100,
     "kind": "decel"
    },
    {
-    "s": 15040,
+    "s": 14200,
     "lat": -100,
     "kind": "hint"
    },
    {
-    "s": 6400,
+    "s": 6000,
     "lat": 0,
     "kind": "hint"
    },
    {
-    "s": 14400,
+    "s": 13600,
     "lat": 0,
     "kind": "hint"
    }
   ],
   "intruder": {
-   "lo": 7000,
-   "hi": 9000,
+   "lo": 6600,
+   "hi": 8500,
    "lat": 100
   },
   "ranks": [
@@ -7567,18 +7428,26 @@ window.DOMINO_EDITOR_STAGES = [
      ],
      [
       -1700,
+      1450
+     ],
+     [
+      -1350,
+      1800
+     ],
+     [
+      1350,
       1800
      ],
      [
       1700,
-      1800
+      1450
      ],
      [
       1700,
       1000
      ]
     ],
-    "fillet": 0,
+    "fillet": 500,
     "heights": {
      "mode": "knots",
      "knots": [
@@ -7587,15 +7456,15 @@ window.DOMINO_EDITOR_STAGES = [
        0
       ],
       [
-       900,
+       814,
        300
       ],
       [
-       2300,
+       2079,
        300
       ],
       [
-       3640,
+       3290,
        0
       ]
      ]
@@ -7614,7 +7483,7 @@ window.DOMINO_EDITOR_STAGES = [
     170
    ],
    [
-    1179,
+    1250,
     668,
     648,
     32,
@@ -7622,63 +7491,55 @@ window.DOMINO_EDITOR_STAGES = [
     168
    ],
    [
-    2357,
-    666,
-    646,
+    2500,
+    665,
+    645,
     32,
     32,
-    166
+    165
    ],
    [
-    3536,
-    663,
-    643,
+    3750,
+    662,
+    642,
     32,
     31,
-    163
+    162
    ],
    [
-    4715,
-    661,
-    641,
+    5000,
+    660,
+    640,
     32,
     31,
-    161
+    160
    ],
    [
-    5893,
-    663,
-    626,
-    32,
-    30,
-    144
+    6250,
+    662,
+    603,
+    33,
+    29,
+    125
    ],
    [
-    7072,
+    7500,
     670,
-    597,
-    32,
-    28,
-    113
-   ],
-   [
-    8251,
-    667,
-    560,
+    571,
     33,
     26,
-    82
+    90
    ],
    [
-    9429,
-    683,
-    539,
+    8750,
+    682,
+    542,
     32,
     24,
-    51
+    55
    ],
    [
-    10608,
+    10000,
     690,
     510,
     32,
@@ -7686,75 +7547,67 @@ window.DOMINO_EDITOR_STAGES = [
     20
    ],
    [
-    11787,
+    11250,
     692,
     508,
     32,
-    19,
-    -8
+    18,
+    -11
    ],
    [
-    12965,
-    694,
-    506,
+    12500,
+    695,
+    505,
     32,
-    16,
-    -36
+    15,
+    -42
    ],
    [
-    14144,
-    697,
-    503,
+    13750,
+    698,
+    502,
     31,
-    13,
-    -63
-   ],
-   [
-    15323,
-    699,
-    501,
-    31,
-    10,
-    -91
-   ],
-   [
-    16501,
-    697,
-    517,
-    31,
-    11,
+    12,
     -74
    ],
    [
-    17680,
-    690,
-    550,
+    15000,
+    700,
+    500,
     31,
-    16,
-    -13
+    8,
+    -105
    ],
    [
-    18859,
-    673,
-    575,
-    33,
-    21,
-    48
-   ],
-   [
-    20037,
-    677,
-    617,
+    16250,
+    687,
+    533,
     32,
-    27,
-    109
+    14,
+    -36
+   ],
+   [
+    17500,
+    680,
+    571,
+    32,
+    20,
+    32
+   ],
+   [
+    18750,
+    678,
+    612,
+    32,
+    26,
+    101
    ]
   ],
   "story": "THE TIDE COMES IN. THE BOARDWALK HAS ONE CHANCE.",
   "rule": {
    "kind": "tide",
    "s": 0,
-   "len": 960
+   "len": 900
   }
  },
  {
@@ -7768,30 +7621,15 @@ window.DOMINO_EDITOR_STAGES = [
   "track": "T6",
   "demo": true,
   "loop": {
-   "kind": "waypoints",
-   "points": [
-    [
-     -1600,
-     2300
-    ],
-    [
-     3400,
-     2300
-    ],
-    [
-     3400,
-     -2300
-    ],
-    [
-     -3400,
-     -2300
-    ],
-    [
-     -3400,
-     2300
-    ]
+   "kind": "rounded_rect",
+   "rect": [
+    -3400,
+    -2300,
+    3400,
+    2300
    ],
-   "fillet": 0,
+   "r": 1649,
+   "start_x": -1600,
    "lane": 220,
    "heights": {
     "mode": "const",
@@ -7830,7 +7668,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -1088,
+    "x": -1089,
     "y": 0,
     "z": 1779,
     "model": 3,
@@ -7838,7 +7676,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -768,
+    "x": -769,
     "y": 0,
     "z": 1739,
     "model": 4,
@@ -7846,7 +7684,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -448,
+    "x": -450,
     "y": 0,
     "z": 1699,
     "model": 5,
@@ -7854,7 +7692,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -128,
+    "x": -130,
     "y": 0,
     "z": 1869,
     "model": 6,
@@ -7862,7 +7700,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 192,
+    "x": 189,
     "y": 0,
     "z": 1829,
     "model": 7,
@@ -7870,7 +7708,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 512,
+    "x": 509,
     "y": 0,
     "z": 1790,
     "model": 8,
@@ -7878,7 +7716,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 832,
+    "x": 828,
     "y": 0,
     "z": 1750,
     "model": 9,
@@ -7886,7 +7724,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1152,
+    "x": 1148,
     "y": 0,
     "z": 1710,
     "model": 2,
@@ -7894,7 +7732,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1472,
+    "x": 1467,
     "y": 0,
     "z": 1670,
     "model": 3,
@@ -7902,57 +7740,73 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1792,
+    "x": 1772,
     "y": 0,
     "z": 1840,
     "model": 4,
-    "angle": 180,
+    "angle": 182,
     "variant": 0
    },
    {
-    "x": 2112,
+    "x": 1992,
     "y": 0,
-    "z": 1800,
+    "z": 1775,
     "model": 5,
-    "angle": 180,
+    "angle": 193,
     "variant": 0
    },
    {
-    "x": 2432,
+    "x": 2188,
     "y": 0,
-    "z": 1760,
+    "z": 1671,
     "model": 6,
-    "angle": 180,
+    "angle": 204,
+    "variant": 0
+   },
+   {
+    "x": 2353,
+    "y": 0,
+    "z": 1535,
+    "model": 7,
+    "angle": 215,
+    "variant": 0
+   },
+   {
+    "x": 2483,
+    "y": 0,
+    "z": 1375,
+    "model": 8,
+    "angle": 226,
     "variant": 0
    },
    {
     "x": 2752,
     "y": 0,
-    "z": 1720,
-    "model": 7,
-    "angle": 180,
+    "z": 1312,
+    "model": 9,
+    "angle": 237,
     "variant": 0
    },
    {
-    "x": 2910,
+    "x": 2823,
     "y": 0,
-    "z": 1819,
+    "z": 1093,
     "model": 2,
-    "angle": 270,
+    "angle": 248,
     "variant": 0
    },
    {
-    "x": 2871,
+    "x": 2849,
     "y": 0,
-    "z": 1668,
+    "z": 871,
     "model": 3,
-    "angle": 270,
+    "angle": 260,
     "variant": 0
    },
    {
     "x": 2831,
     "y": 0,
-    "z": 1348,
+    "z": 649,
     "model": 4,
     "angle": 270,
     "variant": 0
@@ -7960,7 +7814,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 2791,
     "y": 0,
-    "z": 1028,
+    "z": 330,
     "model": 5,
     "angle": 270,
     "variant": 0
@@ -7968,7 +7822,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 2961,
     "y": 0,
-    "z": 708,
+    "z": 10,
     "model": 6,
     "angle": 270,
     "variant": 0
@@ -7976,7 +7830,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 2921,
     "y": 0,
-    "z": 388,
+    "z": -309,
     "model": 7,
     "angle": 270,
     "variant": 0
@@ -7984,103 +7838,143 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 2881,
     "y": 0,
-    "z": 68,
+    "z": -628,
     "model": 8,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": 2841,
+    "x": 2825,
     "y": 0,
-    "z": -252,
+    "z": -841,
     "model": 9,
-    "angle": 270,
+    "angle": 281,
     "variant": 0
    },
    {
-    "x": 2801,
+    "x": 2731,
     "y": 0,
-    "z": -572,
+    "z": -1029,
     "model": 2,
-    "angle": 270,
+    "angle": 292,
     "variant": 0
    },
    {
-    "x": 2761,
+    "x": 2606,
     "y": 0,
-    "z": -892,
+    "z": -1189,
     "model": 3,
-    "angle": 270,
+    "angle": 303,
     "variant": 0
    },
    {
-    "x": 2932,
+    "x": 2609,
     "y": 0,
-    "z": -1212,
+    "z": -1462,
     "model": 4,
-    "angle": 270,
+    "angle": 314,
     "variant": 0
    },
    {
-    "x": 2892,
+    "x": 2414,
     "y": 0,
-    "z": -1532,
+    "z": -1579,
     "model": 5,
-    "angle": 270,
+    "angle": 325,
     "variant": 0
    },
    {
-    "x": 2852,
+    "x": 2207,
     "y": 0,
-    "z": -1852,
+    "z": -1653,
     "model": 6,
-    "angle": 270,
+    "angle": 336,
     "variant": 0
    },
    {
-    "x": 2568,
+    "x": 1996,
     "y": 0,
-    "z": -1802,
-    "model": 2,
-    "angle": 0,
+    "z": -1683,
+    "model": 7,
+    "angle": 347,
     "variant": 0
    },
    {
-    "x": 2248,
+    "x": -2031,
     "y": 0,
-    "z": -1762,
+    "z": -1714,
     "model": 3,
     "angle": 0,
     "variant": 0
    },
    {
-    "x": -2232,
+    "x": -2322,
     "y": 0,
-    "z": -1834,
+    "z": -1583,
+    "model": 6,
+    "angle": 32,
+    "variant": 0
+   },
+   {
+    "x": -2463,
+    "y": 0,
+    "z": -1426,
+    "model": 7,
+    "angle": 43,
+    "variant": 0
+   },
+   {
+    "x": -2566,
+    "y": 0,
+    "z": -1252,
+    "model": 8,
+    "angle": 55,
+    "variant": 0
+   },
+   {
+    "x": -2822,
+    "y": 0,
+    "z": -1154,
     "model": 9,
-    "angle": 0,
+    "angle": 66,
     "variant": 0
    },
    {
-    "x": -2552,
+    "x": -2860,
     "y": 0,
-    "z": -1794,
+    "z": -929,
     "model": 2,
-    "angle": 0,
+    "angle": 77,
     "variant": 0
    },
    {
-    "x": -2872,
+    "x": -2852,
     "y": 0,
-    "z": -1754,
+    "z": -709,
     "model": 3,
-    "angle": 0,
+    "angle": 88,
+    "variant": 0
+   },
+   {
+    "x": -2814,
+    "y": 0,
+    "z": -410,
+    "model": 4,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": -2774,
+    "y": 0,
+    "z": -90,
+    "model": 5,
+    "angle": 90,
     "variant": 0
    },
    {
     "x": -2944,
     "y": 0,
-    "z": -1868,
+    "z": 229,
     "model": 6,
     "angle": 90,
     "variant": 0
@@ -8088,117 +7982,77 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -2904,
     "y": 0,
-    "z": -1548,
+    "z": 549,
     "model": 7,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": -2864,
+    "x": -2855,
     "y": 0,
-    "z": -1228,
+    "z": 792,
     "model": 8,
-    "angle": 90,
+    "angle": 98,
     "variant": 0
    },
    {
-    "x": -2824,
+    "x": -2770,
     "y": 0,
-    "z": -908,
+    "z": 989,
     "model": 9,
-    "angle": 90,
+    "angle": 109,
     "variant": 0
    },
    {
-    "x": -2785,
+    "x": -2651,
     "y": 0,
-    "z": -588,
+    "z": 1159,
     "model": 2,
-    "angle": 90,
+    "angle": 120,
     "variant": 0
    },
    {
-    "x": -2915,
+    "x": -2631,
     "y": 0,
-    "z": 52,
+    "z": 1406,
+    "model": 3,
+    "angle": 131,
+    "variant": 0
+   },
+   {
+    "x": -2472,
+    "y": 0,
+    "z": 1565,
     "model": 4,
-    "angle": 90,
+    "angle": 143,
     "variant": 0
    },
    {
-    "x": -2875,
+    "x": -2265,
     "y": 0,
-    "z": 372,
+    "z": 1651,
     "model": 5,
-    "angle": 90,
+    "angle": 154,
     "variant": 0
    },
    {
-    "x": -2835,
+    "x": -2052,
     "y": 0,
-    "z": 692,
+    "z": 1692,
     "model": 6,
-    "angle": 90,
+    "angle": 165,
     "variant": 0
    },
    {
-    "x": -2795,
+    "x": -1843,
     "y": 0,
-    "z": 1012,
+    "z": 1691,
     "model": 7,
-    "angle": 90,
+    "angle": 176,
     "variant": 0
    },
    {
-    "x": -2965,
-    "y": 0,
-    "z": 1332,
-    "model": 8,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -2925,
-    "y": 0,
-    "z": 1652,
-    "model": 9,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -2768,
-    "y": 0,
-    "z": 1666,
-    "model": 5,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -2448,
-    "y": 0,
-    "z": 1836,
-    "model": 6,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -2128,
-    "y": 0,
-    "z": 1796,
-    "model": 7,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -1808,
-    "y": 0,
-    "z": 1756,
-    "model": 8,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -1216,
+    "x": -1217,
     "y": 0,
     "z": 2798,
     "model": 6,
@@ -8206,7 +8060,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -768,
+    "x": -769,
     "y": 0,
     "z": 2779,
     "model": 7,
@@ -8214,7 +8068,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -320,
+    "x": -322,
     "y": 0,
     "z": 2761,
     "model": 8,
@@ -8222,7 +8076,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 128,
+    "x": 125,
     "y": 0,
     "z": 2742,
     "model": 5,
@@ -8230,7 +8084,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 576,
+    "x": 573,
     "y": 0,
     "z": 2863,
     "model": 4,
@@ -8238,7 +8092,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1024,
+    "x": 1020,
     "y": 0,
     "z": 2844,
     "model": 6,
@@ -8246,7 +8100,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1472,
+    "x": 1467,
     "y": 0,
     "z": 2825,
     "model": 7,
@@ -8254,57 +8108,57 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1920,
+    "x": 1969,
     "y": 0,
-    "z": 2807,
+    "z": 2796,
     "model": 8,
-    "angle": 0,
+    "angle": 6,
     "variant": 0
    },
    {
-    "x": 2368,
+    "x": 2529,
     "y": 0,
-    "z": 2788,
+    "z": 2641,
     "model": 5,
-    "angle": 0,
+    "angle": 22,
     "variant": 0
    },
    {
-    "x": 2816,
+    "x": 3022,
     "y": 0,
-    "z": 2769,
+    "z": 2345,
     "model": 4,
-    "angle": 0,
+    "angle": 37,
     "variant": 0
    },
    {
-    "x": 3264,
+    "x": 3415,
     "y": 0,
-    "z": 2750,
+    "z": 1931,
     "model": 6,
-    "angle": 0,
+    "angle": 53,
     "variant": 0
    },
    {
-    "x": 3832,
+    "x": 3680,
     "y": 0,
-    "z": 1988,
+    "z": 1432,
     "model": 7,
-    "angle": 90,
+    "angle": 68,
     "variant": 0
    },
    {
-    "x": 3953,
+    "x": 3939,
     "y": 0,
-    "z": 1540,
+    "z": 899,
     "model": 8,
-    "angle": 90,
+    "angle": 84,
     "variant": 0
    },
    {
     "x": 3934,
     "y": 0,
-    "z": 1092,
+    "z": 394,
     "model": 5,
     "angle": 90,
     "variant": 0
@@ -8312,7 +8166,7 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 3915,
     "y": 0,
-    "z": 644,
+    "z": -53,
     "model": 4,
     "angle": 90,
     "variant": 0
@@ -8320,61 +8174,61 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": 3897,
     "y": 0,
-    "z": 196,
+    "z": -501,
     "model": 6,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": 3878,
+    "x": 3843,
     "y": 0,
-    "z": -252,
+    "z": -1037,
     "model": 7,
-    "angle": 90,
+    "angle": 101,
     "variant": 0
    },
    {
-    "x": 3859,
+    "x": 3646,
     "y": 0,
-    "z": -700,
+    "z": -1575,
     "model": 8,
-    "angle": 90,
+    "angle": 116,
     "variant": 0
    },
    {
-    "x": 3840,
+    "x": 3315,
     "y": 0,
-    "z": -1148,
+    "z": -2036,
     "model": 5,
-    "angle": 90,
+    "angle": 132,
     "variant": 0
    },
    {
-    "x": 3962,
+    "x": 2952,
     "y": 0,
-    "z": -1596,
+    "z": -2507,
     "model": 4,
-    "angle": 90,
+    "angle": 148,
     "variant": 0
    },
    {
-    "x": 3943,
+    "x": 2405,
     "y": 0,
-    "z": -2044,
+    "z": -2743,
     "model": 6,
-    "angle": 90,
+    "angle": 163,
     "variant": 0
    },
    {
-    "x": 3208,
+    "x": 1821,
     "y": 0,
-    "z": -2824,
+    "z": -2823,
     "model": 7,
-    "angle": 180,
+    "angle": 179,
     "variant": 0
    },
    {
-    "x": 2760,
+    "x": 1360,
     "y": 0,
     "z": -2805,
     "model": 8,
@@ -8382,7 +8236,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 2312,
+    "x": 913,
     "y": 0,
     "z": -2787,
     "model": 5,
@@ -8390,7 +8244,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1864,
+    "x": 466,
     "y": 0,
     "z": -2768,
     "model": 4,
@@ -8398,7 +8252,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1416,
+    "x": 18,
     "y": 0,
     "z": -2749,
     "model": 6,
@@ -8406,7 +8260,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 968,
+    "x": -429,
     "y": 0,
     "z": -2730,
     "model": 7,
@@ -8414,7 +8268,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 520,
+    "x": -876,
     "y": 0,
     "z": -2852,
     "model": 8,
@@ -8422,7 +8276,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 72,
+    "x": -1323,
     "y": 0,
     "z": -2833,
     "model": 5,
@@ -8430,65 +8284,65 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -376,
+    "x": -1782,
     "y": 0,
     "z": -2814,
     "model": 4,
-    "angle": 180,
+    "angle": 181,
     "variant": 0
    },
    {
-    "x": -824,
+    "x": -2355,
     "y": 0,
-    "z": -2795,
+    "z": -2708,
     "model": 6,
-    "angle": 180,
+    "angle": 197,
     "variant": 0
    },
    {
-    "x": -1272,
+    "x": -2874,
     "y": 0,
-    "z": -2776,
+    "z": -2456,
     "model": 7,
-    "angle": 180,
+    "angle": 212,
     "variant": 0
    },
    {
-    "x": -1720,
+    "x": -3303,
     "y": 0,
-    "z": -2758,
+    "z": -2076,
     "model": 8,
-    "angle": 180,
+    "angle": 228,
     "variant": 0
    },
    {
-    "x": -2168,
+    "x": -3611,
     "y": 0,
-    "z": -2739,
+    "z": -1600,
     "model": 5,
-    "angle": 180,
+    "angle": 243,
     "variant": 0
    },
    {
-    "x": -2616,
+    "x": -3916,
     "y": 0,
-    "z": -2860,
+    "z": -1090,
     "model": 4,
-    "angle": 180,
+    "angle": 259,
     "variant": 0
    },
    {
-    "x": -3064,
+    "x": -3941,
     "y": 0,
-    "z": -2841,
+    "z": -538,
     "model": 6,
-    "angle": 180,
+    "angle": 270,
     "variant": 0
    },
    {
     "x": -3923,
     "y": 0,
-    "z": -2188,
+    "z": -90,
     "model": 7,
     "angle": 270,
     "variant": 0
@@ -8496,133 +8350,85 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -3904,
     "y": 0,
-    "z": -1740,
+    "z": 357,
     "model": 8,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": -3885,
+    "x": -3875,
     "y": 0,
-    "z": -1292,
+    "z": 854,
     "model": 5,
-    "angle": 270,
+    "angle": 276,
     "variant": 0
    },
    {
-    "x": -3866,
+    "x": -3726,
     "y": 0,
-    "z": -844,
+    "z": 1409,
     "model": 4,
-    "angle": 270,
+    "angle": 291,
     "variant": 0
    },
    {
-    "x": -3848,
+    "x": -3436,
     "y": 0,
-    "z": -396,
+    "z": 1899,
     "model": 6,
-    "angle": 270,
+    "angle": 307,
     "variant": 0
    },
    {
-    "x": -3969,
+    "x": -3114,
     "y": 0,
-    "z": 52,
+    "z": 2401,
     "model": 7,
-    "angle": 270,
+    "angle": 323,
     "variant": 0
    },
    {
-    "x": -3950,
+    "x": -2588,
     "y": 0,
-    "z": 500,
+    "z": 2685,
     "model": 8,
-    "angle": 270,
+    "angle": 338,
     "variant": 0
    },
    {
-    "x": -3931,
+    "x": -2010,
     "y": 0,
-    "z": 948,
+    "z": 2816,
     "model": 5,
-    "angle": 270,
+    "angle": 354,
     "variant": 0
    },
    {
-    "x": -3913,
+    "x": 1900,
     "y": 0,
-    "z": 1396,
-    "model": 4,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -3894,
-    "y": 0,
-    "z": 1844,
+    "z": -1405,
     "model": 6,
-    "angle": 270,
+    "angle": 50,
     "variant": 0
    },
    {
-    "x": -3550,
+    "x": 1582,
     "y": 0,
-    "z": 2743,
-    "model": 7,
-    "angle": 342,
-    "variant": 0
-   },
-   {
-    "x": -2960,
-    "y": 0,
-    "z": 2756,
-    "model": 8,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -2512,
-    "y": 0,
-    "z": 2738,
-    "model": 5,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -2064,
-    "y": 0,
-    "z": 2859,
+    "z": -1215,
     "model": 4,
-    "angle": 0,
+    "angle": 33,
     "variant": 0
    },
    {
-    "x": -1616,
+    "x": 1197,
     "y": 0,
-    "z": 2840,
-    "model": 6,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 1600,
-    "y": 0,
-    "z": -1047,
-    "model": 4,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 1376,
-    "y": 0,
-    "z": -987,
+    "z": -999,
     "model": 8,
-    "angle": 0,
+    "angle": 8,
     "variant": 0
    },
    {
-    "x": 1152,
+    "x": 907,
     "y": 0,
     "z": -1066,
     "model": 6,
@@ -8630,7 +8436,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 928,
+    "x": 684,
     "y": 0,
     "z": -1005,
     "model": 4,
@@ -8638,7 +8444,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 704,
+    "x": 461,
     "y": 0,
     "z": -945,
     "model": 8,
@@ -8646,7 +8452,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 480,
+    "x": 237,
     "y": 0,
     "z": -1024,
     "model": 6,
@@ -8654,7 +8460,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 256,
+    "x": 14,
     "y": 0,
     "z": -964,
     "model": 4,
@@ -8662,7 +8468,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 32,
+    "x": -209,
     "y": 0,
     "z": -1043,
     "model": 8,
@@ -8670,7 +8476,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -192,
+    "x": -432,
     "y": 0,
     "z": -982,
     "model": 6,
@@ -8678,7 +8484,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -416,
+    "x": -655,
     "y": 0,
     "z": -1062,
     "model": 4,
@@ -8686,7 +8492,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -640,
+    "x": -879,
     "y": 0,
     "z": -1001,
     "model": 8,
@@ -8694,43 +8500,27 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -864,
+    "x": -1180,
     "y": 0,
-    "z": -940,
+    "z": -950,
     "model": 6,
-    "angle": 0,
+    "angle": 352,
     "variant": 0
    },
    {
-    "x": -1088,
+    "x": -1577,
     "y": 0,
-    "z": -1020,
+    "z": -1179,
     "model": 4,
-    "angle": 0,
+    "angle": 326,
     "variant": 0
    },
    {
-    "x": -1312,
+    "x": -1887,
     "y": 0,
-    "z": -959,
+    "z": -1376,
     "model": 8,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -1536,
-    "y": 0,
-    "z": -1039,
-    "model": 6,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -2120,
-    "y": 0,
-    "z": -1665,
-    "model": 4,
-    "angle": 269,
+    "angle": 310,
     "variant": 0
    },
    {
@@ -8758,7 +8548,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 400,
+    "x": 300,
     "y": 0,
     "z": 2000,
     "model": 7,
@@ -8794,55 +8584,103 @@ window.DOMINO_EDITOR_STAGES = [
     "y": 0,
     "z": 2000,
     "model": 7,
-    "angle": 180,
+    "angle": 190,
     "variant": 0
    },
    {
-    "x": 2400,
+    "x": 2300,
     "y": 0,
-    "z": 2000,
+    "z": 1900,
     "model": 7,
-    "angle": 180,
+    "angle": 204,
+    "variant": 0
+   },
+   {
+    "x": 2600,
+    "y": 0,
+    "z": 1700,
+    "model": 7,
+    "angle": 218,
     "variant": 0
    },
    {
     "x": 2800,
     "y": 0,
-    "z": 2000,
+    "z": 1500,
     "model": 7,
-    "angle": 180,
+    "angle": 233,
     "variant": 0
    },
    {
-    "x": 3300,
-    "y": 0,
-    "z": 2000,
-    "model": 7,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 3100,
-    "y": 0,
-    "z": 2000,
-    "model": 7,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 3100,
-    "y": 0,
-    "z": 1600,
-    "model": 7,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 3100,
+    "x": 3000,
     "y": 0,
     "z": 1200,
     "model": 7,
+    "angle": 247,
+    "variant": 0
+   },
+   {
+    "x": 3100,
+    "y": 0,
+    "z": 900,
+    "model": 7,
+    "angle": 262,
+    "variant": 0
+   },
+   {
+    "x": 3100,
+    "y": 0,
+    "z": 500,
+    "model": 7,
     "angle": 270,
+    "variant": 0
+   },
+   {
+    "x": 3100,
+    "y": 0,
+    "z": 100,
+    "model": 7,
+    "angle": 270,
+    "variant": 0
+   },
+   {
+    "x": 3100,
+    "y": 0,
+    "z": -300,
+    "model": 7,
+    "angle": 270,
+    "variant": 0
+   },
+   {
+    "x": 3100,
+    "y": 0,
+    "z": -700,
+    "model": 7,
+    "angle": 274,
+    "variant": 0
+   },
+   {
+    "x": 3000,
+    "y": 0,
+    "z": -1100,
+    "model": 7,
+    "angle": 289,
+    "variant": 0
+   },
+   {
+    "x": 2900,
+    "y": 0,
+    "z": -1400,
+    "model": 7,
+    "angle": 303,
+    "variant": 0
+   },
+   {
+    "x": 2700,
+    "y": 0,
+    "z": -1600,
+    "model": 7,
+    "angle": 318,
     "variant": 0
    }
   ],
@@ -8850,7 +8688,7 @@ window.DOMINO_EDITOR_STAGES = [
   "tricks": [
    {
     "name": "TURNSTILE SPIN",
-    "s": 1920,
+    "s": 1700,
     "lat": 0,
     "prop": 10,
     "refund": 34,
@@ -8870,7 +8708,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "DEPARTURE BOARD",
-    "s": 3872,
+    "s": 3400,
     "lat": 90,
     "prop": 11,
     "refund": 38,
@@ -8890,7 +8728,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "TICKET PUNCH",
-    "s": 5824,
+    "s": 5100,
     "lat": -90,
     "prop": 12,
     "refund": 42,
@@ -8910,7 +8748,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "LUGGAGE CART",
-    "s": 7776,
+    "s": 6800,
     "lat": 70,
     "prop": 13,
     "refund": 34,
@@ -8930,7 +8768,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "SIGNAL ARM",
-    "s": 9728,
+    "s": 8500,
     "lat": -70,
     "prop": 14,
     "refund": 38,
@@ -8950,7 +8788,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "PLATFORM CLOCK",
-    "s": 17536,
+    "s": 15400,
     "lat": 0,
     "prop": 15,
     "refund": 42,
@@ -8970,7 +8808,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "MODEL LOCOMOTIVE",
-    "s": 19488,
+    "s": 17100,
     "lat": 90,
     "prop": 16,
     "refund": 34,
@@ -8990,7 +8828,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "BUFFER STOP",
-    "s": 15584,
+    "s": 13700,
     "lat": 100,
     "prop": 17,
     "refund": 38,
@@ -9010,7 +8848,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "PORTER BELL",
-    "s": 11680,
+    "s": 10200,
     "lat": 40,
     "prop": 18,
     "refund": 16,
@@ -9030,7 +8868,7 @@ window.DOMINO_EDITOR_STAGES = [
    },
    {
     "name": "STEAM VENT",
-    "s": 13632,
+    "s": 11900,
     "lat": -40,
     "prop": 19,
     "refund": 16,
@@ -9051,64 +8889,64 @@ window.DOMINO_EDITOR_STAGES = [
   ],
   "tiles": [
    {
-    "s": 960,
+    "s": 800,
     "lat": 0,
     "kind": "recover"
    },
    {
-    "s": 2912,
+    "s": 2600,
     "lat": 100,
     "kind": "recover"
    },
    {
-    "s": 4864,
+    "s": 4300,
     "lat": -100,
     "kind": "recover"
    },
    {
-    "s": 6816,
+    "s": 6000,
     "lat": 100,
     "kind": "recover"
    },
    {
-    "s": 8768,
+    "s": 7700,
     "lat": -100,
     "kind": "reset"
    },
    {
-    "s": 10720,
+    "s": 9400,
     "lat": 0,
     "kind": "reset"
    },
    {
-    "s": 12640,
+    "s": 11100,
     "lat": 100,
     "kind": "accel"
    },
    {
-    "s": 14592,
+    "s": 12800,
     "lat": -100,
     "kind": "decel"
    },
    {
-    "s": 16544,
+    "s": 14500,
     "lat": 100,
     "kind": "hint"
    },
    {
-    "s": 6500,
+    "s": 5700,
     "lat": 0,
     "kind": "hint"
    },
    {
-    "s": 15200,
+    "s": 13300,
     "lat": 0,
     "kind": "hint"
    }
   ],
   "intruder": {
-   "lo": 7500,
-   "hi": 9500,
+   "lo": 6600,
+   "hi": 8300,
    "lat": 100
   },
   "ranks": [
@@ -9174,18 +9012,26 @@ window.DOMINO_EDITOR_STAGES = [
      ],
      [
       1600,
+      -1850
+     ],
+     [
+      1250,
+      -1500
+     ],
+     [
+      -1250,
       -1500
      ],
      [
       -1600,
-      -1500
+      -1850
      ],
      [
       -1600,
       -2300
      ]
     ],
-    "fillet": 0,
+    "fillet": 500,
     "heights": {
      "mode": "knots",
      "knots": [
@@ -9194,15 +9040,15 @@ window.DOMINO_EDITOR_STAGES = [
        0
       ],
       [
-       900,
+       810,
        300
       ],
       [
-       3000,
+       2700,
        300
       ],
       [
-       4200,
+       3780,
        0
       ]
      ]
@@ -9221,7 +9067,7 @@ window.DOMINO_EDITOR_STAGES = [
     170
    ],
    [
-    1268,
+    1250,
     668,
     648,
     32,
@@ -9229,63 +9075,55 @@ window.DOMINO_EDITOR_STAGES = [
     168
    ],
    [
-    2535,
-    666,
-    646,
+    2500,
+    665,
+    645,
     32,
     32,
-    166
+    165
    ],
    [
-    3803,
-    663,
-    643,
-    32,
-    31,
-    163
-   ],
-   [
-    5070,
-    661,
+    3750,
+    660,
     641,
     32,
     31,
-    161
+    162
    ],
    [
-    6338,
-    663,
-    626,
+    5000,
+    658,
+    638,
     32,
-    30,
-    144
+    31,
+    160
    ],
    [
-    7605,
-    670,
-    597,
+    6250,
+    668,
+    608,
     32,
-    28,
-    113
+    29,
+    125
    ],
    [
-    8873,
-    677,
-    568,
+    7500,
+    673,
+    573,
     32,
     26,
-    82
+    90
    ],
    [
-    10140,
-    683,
-    539,
+    8750,
+    680,
+    541,
     32,
     24,
-    51
+    55
    ],
    [
-    11408,
+    10000,
     690,
     510,
     32,
@@ -9293,75 +9131,67 @@ window.DOMINO_EDITOR_STAGES = [
     20
    ],
    [
-    12676,
+    11250,
     692,
     508,
     32,
-    19,
-    -8
+    18,
+    -11
    ],
    [
-    13943,
-    694,
-    506,
+    12500,
+    695,
+    505,
     32,
-    16,
-    -36
+    15,
+    -42
    ],
    [
-    15211,
-    697,
-    503,
-    31,
-    13,
-    -63
-   ],
-   [
-    16478,
-    699,
+    13750,
+    695,
     501,
     31,
-    10,
-    -91
-   ],
-   [
-    17746,
-    697,
-    517,
-    31,
-    11,
+    12,
     -74
    ],
    [
-    19013,
-    690,
-    550,
+    15000,
+    698,
+    498,
     31,
-    16,
-    -13
+    8,
+    -105
    ],
    [
-    20281,
+    16250,
+    692,
+    538,
+    31,
+    14,
+    -36
+   ],
+   [
+    17500,
     683,
-    583,
+    573,
     32,
-    21,
-    48
+    20,
+    32
    ],
    [
-    21548,
-    677,
-    617,
+    18750,
+    675,
+    611,
     32,
-    27,
-    109
+    26,
+    101
    ]
   ],
   "story": "THE LAST TRAIN LEAVES AT MIDNIGHT. RUN THE LINE.",
   "rule": {
    "kind": "timetable",
    "s": 0,
-   "len": 720
+   "len": 600
   }
  },
  {
@@ -9398,7 +9228,7 @@ window.DOMINO_EDITOR_STAGES = [
   },
   "scenery": [
    {
-    "x": -372,
+    "x": 128,
     "y": 0,
     "z": 313,
     "model": 2,
@@ -9406,7 +9236,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -212,
+    "x": 287,
     "y": 0,
     "z": 329,
     "model": 3,
@@ -9414,199 +9244,191 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -52,
+    "x": 457,
     "y": 0,
-    "z": 287,
-    "model": 4,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 108,
-    "y": 0,
-    "z": 343,
+    "z": 335,
     "model": 5,
-    "angle": 180,
+    "angle": 199,
     "variant": 0
    },
    {
-    "x": 268,
+    "x": 502,
     "y": 0,
-    "z": 260,
-    "model": 7,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 428,
-    "y": 0,
-    "z": 317,
-    "model": 6,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 588,
-    "y": 0,
-    "z": 234,
+    "z": 182,
     "model": 8,
-    "angle": 180,
+    "angle": 237,
     "variant": 0
    },
    {
-    "x": 567,
+    "x": 643,
+    "y": 0,
+    "z": 138,
+    "model": 2,
+    "angle": 263,
+    "variant": 0
+   },
+   {
+    "x": 564,
     "y": 0,
     "z": 32,
-    "model": 8,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 540,
-    "y": 0,
-    "z": -288,
-    "model": 2,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 332,
-    "y": 0,
-    "z": -274,
-    "model": 2,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 172,
-    "y": 0,
-    "z": -329,
     "model": 3,
-    "angle": 0,
+    "angle": 270,
     "variant": 0
    },
    {
-    "x": 12,
+    "x": 621,
     "y": 0,
-    "z": -248,
+    "z": -93,
+    "model": 4,
+    "angle": 274,
+    "variant": 0
+   },
+   {
+    "x": 592,
+    "y": 0,
+    "z": -256,
+    "model": 6,
+    "angle": 313,
+    "variant": 0
+   },
+   {
+    "x": 429,
+    "y": 0,
+    "z": -236,
+    "model": 2,
+    "angle": 352,
+    "variant": 0
+   },
+   {
+    "x": 192,
+    "y": 0,
+    "z": -354,
     "model": 4,
     "angle": 0,
     "variant": 0
    },
    {
-    "x": -148,
+    "x": 32,
     "y": 0,
-    "z": -304,
+    "z": -271,
     "model": 5,
     "angle": 0,
     "variant": 0
    },
    {
-    "x": -308,
+    "x": -128,
     "y": 0,
-    "z": -361,
+    "z": -327,
     "model": 7,
     "angle": 0,
     "variant": 0
    },
    {
-    "x": -468,
+    "x": -287,
     "y": 0,
-    "z": -278,
+    "z": -244,
     "model": 6,
     "angle": 0,
     "variant": 0
    },
    {
-    "x": -628,
+    "x": -474,
     "y": 0,
-    "z": -334,
-    "model": 8,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -611,
-    "y": 0,
-    "z": -152,
-    "model": 6,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -668,
-    "y": 0,
-    "z": 8,
-    "model": 8,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -585,
-    "y": 0,
-    "z": 168,
-    "model": 9,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -641,
-    "y": 0,
-    "z": 328,
+    "z": -255,
     "model": 2,
+    "angle": 32,
+    "variant": 0
+   },
+   {
+    "x": -586,
+    "y": 0,
+    "z": -178,
+    "model": 5,
+    "angle": 70,
+    "variant": 0
+   },
+   {
+    "x": -578,
+    "y": 0,
+    "z": -32,
+    "model": 6,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": -308,
+    "x": -635,
     "y": 0,
-    "z": 1371,
+    "z": 94,
+    "model": 8,
+    "angle": 94,
+    "variant": 0
+   },
+   {
+    "x": -574,
+    "y": 0,
+    "z": 244,
     "model": 3,
-    "angle": 0,
+    "angle": 133,
     "variant": 0
    },
    {
-    "x": 460,
+    "x": -431,
     "y": 0,
-    "z": 1371,
-    "model": 3,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 1671,
-    "y": 0,
-    "z": 669,
-    "model": 3,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 1671,
-    "y": 0,
-    "z": -99,
-    "model": 3,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 1622,
-    "y": 0,
-    "z": -288,
-    "model": 4,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 1625,
-    "y": 0,
-    "z": -672,
+    "z": 250,
     "model": 7,
-    "angle": 90,
+    "angle": 172,
     "variant": 0
    },
    {
-    "x": 1031,
+    "x": -192,
+    "y": 0,
+    "z": 368,
+    "model": 8,
+    "angle": 180,
+    "variant": 0
+   },
+   {
+    "x": -32,
+    "y": 0,
+    "z": 285,
+    "model": 9,
+    "angle": 180,
+    "variant": 0
+   },
+   {
+    "x": 192,
+    "y": 0,
+    "z": 1371,
+    "model": 3,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 1349,
+    "y": 0,
+    "z": 996,
+    "model": 3,
+    "angle": 47,
+    "variant": 0
+   },
+   {
+    "x": 1671,
+    "y": 0,
+    "z": -163,
+    "model": 3,
+    "angle": 94,
+    "variant": 0
+   },
+   {
+    "x": 128,
+    "y": 0,
+    "z": -1325,
+    "model": 7,
+    "angle": 180,
+    "variant": 0
+   },
+   {
+    "x": -59,
     "y": 0,
     "z": -1371,
     "model": 3,
@@ -9614,7 +9436,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 844,
+    "x": -255,
     "y": 0,
     "z": -1329,
     "model": 4,
@@ -9622,111 +9444,47 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 460,
+    "x": -1630,
     "y": 0,
-    "z": -1333,
+    "z": -255,
     "model": 7,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 263,
-    "y": 0,
-    "z": -1371,
-    "model": 3,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 76,
-    "y": 0,
-    "z": -1337,
-    "model": 4,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -308,
-    "y": 0,
-    "z": -1341,
-    "model": 7,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -504,
-    "y": 0,
-    "z": -1371,
-    "model": 3,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -692,
-    "y": 0,
-    "z": -1345,
-    "model": 4,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -1250,
-    "y": 0,
-    "z": -1321,
-    "model": 7,
-    "angle": 198,
+    "angle": 263,
     "variant": 0
    },
    {
     "x": -1671,
     "y": 0,
-    "z": -634,
+    "z": -2,
     "model": 3,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": -1653,
+    "x": -1631,
     "y": 0,
-    "z": -440,
+    "z": 280,
     "model": 4,
-    "angle": 270,
+    "angle": 279,
     "variant": 0
    },
    {
-    "x": -1657,
+    "x": -810,
     "y": 0,
-    "z": -56,
-    "model": 7,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -1671,
-    "y": 0,
-    "z": 134,
-    "model": 3,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -1661,
-    "y": 0,
-    "z": 328,
+    "z": 1281,
     "model": 4,
-    "angle": 270,
+    "angle": 341,
     "variant": 0
    },
    {
-    "x": -1665,
+    "x": -255,
     "y": 0,
-    "z": 712,
+    "z": 1357,
     "model": 7,
-    "angle": 270,
+    "angle": 0,
     "variant": 0
    },
    {
-    "x": -996,
+    "x": -64,
     "y": 0,
     "z": 1371,
     "model": 3,
@@ -9734,127 +9492,127 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -804,
+    "x": 487,
     "y": 0,
-    "z": 1369,
-    "model": 4,
-    "angle": 0,
+    "z": 1468,
+    "model": 5,
+    "angle": 1,
     "variant": 0
    },
    {
-    "x": -516,
+    "x": 806,
     "y": 0,
-    "z": 295,
+    "z": 1356,
     "model": 7,
+    "angle": 16,
+    "variant": 0
+   },
+   {
+    "x": 1141,
+    "y": 0,
+    "z": 1291,
+    "model": 9,
+    "angle": 31,
+    "variant": 0
+   },
+   {
+    "x": 1617,
+    "y": 0,
+    "z": 804,
+    "model": 5,
+    "angle": 62,
+    "variant": 0
+   },
+   {
+    "x": 1674,
+    "y": 0,
+    "z": 469,
+    "model": 7,
+    "angle": 77,
+    "variant": 0
+   },
+   {
+    "x": 1780,
+    "y": 0,
+    "z": 167,
+    "model": 9,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": 1712,
+    "y": 0,
+    "z": -24,
+    "model": 4,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": 1782,
+    "y": 0,
+    "z": -254,
+    "model": 5,
+    "angle": 94,
+    "variant": 0
+   },
+   {
+    "x": 1653,
+    "y": 0,
+    "z": -572,
+    "model": 7,
+    "angle": 109,
+    "variant": 0
+   },
+   {
+    "x": 1569,
+    "y": 0,
+    "z": -907,
+    "model": 9,
+    "angle": 124,
+    "variant": 0
+   },
+   {
+    "x": 1295,
+    "y": 0,
+    "z": -1115,
+    "model": 4,
+    "angle": 140,
+    "variant": 0
+   },
+   {
+    "x": 1052,
+    "y": 0,
+    "z": -1362,
+    "model": 5,
+    "angle": 155,
+    "variant": 0
+   },
+   {
+    "x": 709,
+    "y": 0,
+    "z": -1403,
+    "model": 7,
+    "angle": 170,
+    "variant": 0
+   },
+   {
+    "x": 430,
+    "y": 0,
+    "z": -1496,
+    "model": 9,
     "angle": 180,
     "variant": 0
    },
    {
-    "x": -20,
+    "x": 239,
     "y": 0,
-    "z": 1468,
-    "model": 5,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 172,
-    "y": 0,
-    "z": 1400,
-    "model": 7,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 364,
-    "y": 0,
-    "z": 1472,
-    "model": 9,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 748,
-    "y": 0,
-    "z": 1476,
-    "model": 5,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 940,
-    "y": 0,
-    "z": 1408,
-    "model": 7,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 1132,
-    "y": 0,
-    "z": 1480,
-    "model": 9,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 1784,
-    "y": 0,
-    "z": 584,
-    "model": 5,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 1716,
-    "y": 0,
-    "z": 392,
-    "model": 7,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 1788,
-    "y": 0,
-    "z": 200,
-    "model": 9,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 1792,
-    "y": 0,
-    "z": -184,
-    "model": 5,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 1724,
-    "y": 0,
-    "z": -376,
-    "model": 7,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 1796,
-    "y": 0,
-    "z": -568,
-    "model": 9,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 1728,
-    "y": 0,
-    "z": -760,
+    "z": -1428,
     "model": 4,
-    "angle": 90,
+    "angle": 180,
     "variant": 0
    },
    {
-    "x": 1148,
+    "x": 48,
     "y": 0,
     "z": -1500,
     "model": 5,
@@ -9862,7 +9620,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 764,
+    "x": -335,
     "y": 0,
     "z": -1503,
     "model": 9,
@@ -9870,95 +9628,111 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 572,
+    "x": -569,
     "y": 0,
-    "z": -1435,
+    "z": -1432,
     "model": 4,
-    "angle": 180,
+    "angle": 185,
     "variant": 0
    },
    {
-    "x": 380,
+    "x": -920,
     "y": 0,
-    "z": -1507,
+    "z": -1433,
     "model": 5,
-    "angle": 180,
+    "angle": 200,
     "variant": 0
    },
    {
-    "x": -196,
+    "x": -1195,
     "y": 0,
-    "z": -1443,
-    "model": 4,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -964,
-    "y": 0,
-    "z": -1451,
-    "model": 4,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -1755,
-    "y": 0,
-    "z": -752,
+    "z": -1218,
     "model": 7,
-    "angle": 270,
+    "angle": 215,
     "variant": 0
    },
    {
-    "x": -1759,
+    "x": -1401,
     "y": 0,
-    "z": -368,
-    "model": 4,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -1763,
-    "y": 0,
-    "z": 16,
-    "model": 7,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -1767,
-    "y": 0,
-    "z": 400,
-    "model": 4,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -1771,
-    "y": 0,
-    "z": 784,
-    "model": 7,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -1124,
-    "y": 0,
-    "z": 1403,
+    "z": -960,
     "model": 9,
-    "angle": 0,
+    "angle": 231,
     "variant": 0
    },
    {
-    "x": -548,
+    "x": -1626,
     "y": 0,
-    "z": 1478,
+    "z": -714,
+    "model": 4,
+    "angle": 246,
+    "variant": 0
+   },
+   {
+    "x": -1658,
+    "y": 0,
+    "z": -384,
+    "model": 5,
+    "angle": 261,
+    "variant": 0
+   },
+   {
+    "x": -1747,
+    "y": 0,
+    "z": -119,
+    "model": 7,
+    "angle": 270,
+    "variant": 0
+   },
+   {
+    "x": -1594,
+    "y": 0,
+    "z": 636,
+    "model": 5,
+    "angle": 293,
+    "variant": 0
+   },
+   {
+    "x": -1492,
+    "y": 0,
+    "z": 957,
+    "model": 7,
+    "angle": 308,
+    "variant": 0
+   },
+   {
+    "x": -1212,
+    "y": 0,
+    "z": 1141,
+    "model": 9,
+    "angle": 323,
+    "variant": 0
+   },
+   {
+    "x": -960,
+    "y": 0,
+    "z": 1366,
+    "model": 4,
+    "angle": 339,
+    "variant": 0
+   },
+   {
+    "x": -624,
+    "y": 0,
+    "z": 1382,
+    "model": 5,
+    "angle": 354,
+    "variant": 0
+   },
+   {
+    "x": -382,
+    "y": 0,
+    "z": 1463,
     "model": 7,
     "angle": 0,
     "variant": 0
    },
    {
-    "x": -180,
+    "x": 319,
     "y": 0,
     "z": 173,
     "model": 8,
@@ -9966,111 +9740,87 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 454,
+    "x": 480,
     "y": 0,
-    "z": 160,
-    "model": 8,
-    "angle": 270,
+    "z": -107,
+    "model": 3,
+    "angle": 290,
     "variant": 0
    },
    {
-    "x": 567,
+    "x": 160,
     "y": 0,
-    "z": -160,
-    "model": 2,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -340,
-    "y": 0,
-    "z": -164,
-    "model": 7,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -471,
-    "y": 0,
-    "z": 40,
-    "model": 9,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 1686,
-    "y": 0,
-    "z": 96,
+    "z": -157,
     "model": 4,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 1622,
-    "y": 0,
-    "z": -480,
-    "model": 7,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 652,
-    "y": 0,
-    "z": -1330,
-    "model": 7,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -116,
-    "y": 0,
-    "z": -1337,
-    "model": 7,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -884,
-    "y": 0,
-    "z": -1345,
-    "model": 7,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -1653,
-    "y": 0,
-    "z": -248,
-    "model": 7,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -1661,
-    "y": 0,
-    "z": 520,
-    "model": 7,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -612,
-    "y": 0,
-    "z": 1369,
-    "model": 7,
     "angle": 0,
     "variant": 0
    },
    {
-    "x": -200,
+    "x": -462,
     "y": 0,
-    "z": 500,
-    "model": 5,
+    "z": -113,
+    "model": 7,
+    "angle": 86,
+    "variant": 0
+   },
+   {
+    "x": -493,
+    "y": 0,
+    "z": 111,
+    "model": 8,
+    "angle": 110,
+    "variant": 0
+   },
+   {
+    "x": -160,
+    "y": 0,
+    "z": 171,
+    "model": 9,
     "angle": 180,
     "variant": 0
    },
    {
-    "x": 100,
+    "x": 1047,
+    "y": 0,
+    "z": 1189,
+    "model": 4,
+    "angle": 32,
+    "variant": 0
+   },
+   {
+    "x": 319,
+    "y": 0,
+    "z": -1322,
+    "model": 7,
+    "angle": 180,
+    "variant": 0
+   },
+   {
+    "x": -500,
+    "y": 0,
+    "z": -1325,
+    "model": 7,
+    "angle": 186,
+    "variant": 0
+   },
+   {
+    "x": -851,
+    "y": 0,
+    "z": -1318,
+    "model": 4,
+    "angle": 201,
+    "variant": 0
+   },
+   {
+    "x": -477,
+    "y": 0,
+    "z": 1350,
+    "model": 7,
+    "angle": 357,
+    "variant": 0
+   },
+   {
+    "x": 300,
     "y": 0,
     "z": 500,
     "model": 5,
@@ -10082,95 +9832,87 @@ window.DOMINO_EDITOR_STAGES = [
     "y": 0,
     "z": 500,
     "model": 5,
-    "angle": 180,
+    "angle": 201,
+    "variant": 0
+   },
+   {
+    "x": 700,
+    "y": 0,
+    "z": 400,
+    "model": 5,
+    "angle": 230,
     "variant": 0
    },
    {
     "x": 800,
     "y": 0,
-    "z": 500,
+    "z": 200,
     "model": 5,
-    "angle": 180,
+    "angle": 258,
     "variant": 0
    },
    {
     "x": 800,
     "y": 0,
-    "z": 700,
+    "z": -100,
     "model": 5,
-    "angle": 270,
+    "angle": 272,
     "variant": 0
    },
    {
     "x": 800,
     "y": 0,
-    "z": 0,
+    "z": -300,
     "model": 5,
-    "angle": 270,
+    "angle": 300,
     "variant": 0
    },
    {
-    "x": 800,
+    "x": 400,
+    "y": 0,
+    "z": -500,
+    "model": 5,
+    "angle": 357,
+    "variant": 0
+   },
+   {
+    "x": 100,
+    "y": 0,
+    "z": -500,
+    "model": 5,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -300,
+    "y": 0,
+    "z": -500,
+    "model": 5,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -500,
+    "y": 0,
+    "z": -500,
+    "model": 5,
+    "angle": 19,
+    "variant": 0
+   },
+   {
+    "x": -700,
     "y": 0,
     "z": -400,
     "model": 5,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 800,
-    "y": 0,
-    "z": -700,
-    "model": 5,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 500,
-    "y": 0,
-    "z": -500,
-    "model": 5,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 100,
-    "y": 0,
-    "z": -500,
-    "model": 5,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -200,
-    "y": 0,
-    "z": -500,
-    "model": 5,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -600,
-    "y": 0,
-    "z": -500,
-    "model": 5,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -900,
-    "y": 0,
-    "z": -500,
-    "model": 5,
-    "angle": 0,
+    "angle": 47,
     "variant": 0
    },
    {
     "x": -800,
     "y": 0,
-    "z": -300,
+    "z": -200,
     "model": 5,
-    "angle": 90,
+    "angle": 75,
     "variant": 0
    },
    {
@@ -10184,97 +9926,89 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -800,
     "y": 0,
-    "z": 400,
+    "z": 300,
     "model": 5,
-    "angle": 90,
+    "angle": 117,
     "variant": 0
    },
    {
-    "x": -800,
+    "x": -600,
     "y": 0,
-    "z": 700,
+    "z": 400,
     "model": 5,
-    "angle": 108,
+    "angle": 146,
+    "variant": 0
+   },
+   {
+    "x": -400,
+    "y": 0,
+    "z": 500,
+    "model": 5,
+    "angle": 174,
     "variant": 0
    },
    {
     "x": -100,
     "y": 0,
-    "z": 1100,
+    "z": 500,
     "model": 5,
-    "angle": 0,
+    "angle": 180,
     "variant": 0
    },
    {
-    "x": 200,
+    "x": 400,
     "y": 0,
     "z": 1100,
     "model": 5,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 600,
-    "y": 0,
-    "z": 1100,
-    "model": 5,
-    "angle": 0,
+    "angle": 1,
     "variant": 0
    },
    {
     "x": 900,
     "y": 0,
-    "z": 1100,
+    "z": 1000,
     "model": 5,
-    "angle": 0,
+    "angle": 29,
     "variant": 0
    },
    {
-    "x": 1400,
+    "x": 1200,
     "y": 0,
     "z": 600,
     "model": 5,
-    "angle": 90,
+    "angle": 57,
     "variant": 0
    },
    {
     "x": 1400,
     "y": 0,
-    "z": 300,
+    "z": 200,
     "model": 5,
-    "angle": 90,
+    "angle": 86,
     "variant": 0
    },
    {
     "x": 1400,
     "y": 0,
-    "z": -100,
+    "z": -200,
     "model": 5,
-    "angle": 90,
+    "angle": 99,
     "variant": 0
    },
    {
-    "x": 1400,
+    "x": 1200,
     "y": 0,
-    "z": -400,
+    "z": -700,
     "model": 5,
-    "angle": 90,
+    "angle": 128,
     "variant": 0
    },
    {
-    "x": 1100,
+    "x": 800,
     "y": 0,
-    "z": -1100,
+    "z": -1000,
     "model": 5,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 700,
-    "y": 0,
-    "z": -1100,
-    "model": 5,
-    "angle": 180,
+    "angle": 156,
     "variant": 0
    },
    {
@@ -10294,7 +10028,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -300,
+    "x": -400,
     "y": 0,
     "z": -1100,
     "model": 5,
@@ -10302,27 +10036,19 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -700,
+    "x": -800,
     "y": 0,
-    "z": -1100,
+    "z": -1000,
     "model": 5,
-    "angle": 180,
+    "angle": 206,
     "variant": 0
    },
    {
-    "x": -1000,
+    "x": -1200,
     "y": 0,
-    "z": -1100,
+    "z": -700,
     "model": 5,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -1400,
-    "y": 0,
-    "z": -500,
-    "model": 5,
-    "angle": 270,
+    "angle": 235,
     "variant": 0
    },
    {
@@ -10330,7 +10056,7 @@ window.DOMINO_EDITOR_STAGES = [
     "y": 0,
     "z": -200,
     "model": 5,
-    "angle": 270,
+    "angle": 263,
     "variant": 0
    },
    {
@@ -10338,19 +10064,27 @@ window.DOMINO_EDITOR_STAGES = [
     "y": 0,
     "z": 200,
     "model": 5,
-    "angle": 270,
+    "angle": 277,
     "variant": 0
    },
    {
-    "x": -1400,
+    "x": -1200,
     "y": 0,
-    "z": 500,
+    "z": 700,
     "model": 5,
-    "angle": 270,
+    "angle": 305,
     "variant": 0
    },
    {
-    "x": -1000,
+    "x": -900,
+    "y": 0,
+    "z": 1000,
+    "model": 5,
+    "angle": 334,
+    "variant": 0
+   },
+   {
+    "x": -400,
     "y": 0,
     "z": 1100,
     "model": 5,
@@ -10358,7 +10092,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -700,
+    "x": 0,
     "y": 0,
     "z": 1100,
     "model": 5,
@@ -10422,30 +10156,15 @@ window.DOMINO_EDITOR_STAGES = [
   "parts": [
    {
     "loop": {
-     "kind": "waypoints",
-     "points": [
-      [
-       -500,
-       800
-      ],
-      [
-       1100,
-       800
-      ],
-      [
-       1100,
-       -800
-      ],
-      [
-       -1100,
-       -800
-      ],
-      [
-       -1100,
-       800
-      ]
+     "kind": "rounded_rect",
+     "rect": [
+      -1100,
+      -800,
+      1100,
+      800
      ],
-     "fillet": 0,
+     "r": 708,
+     "start_x": 0,
      "lane": 220,
      "heights": {
       "mode": "const",
@@ -10455,7 +10174,7 @@ window.DOMINO_EDITOR_STAGES = [
     "tricks": [
      {
       "name": "CONVEYOR BELT",
-      "s": 1184,
+      "s": 1000,
       "lat": 0,
       "prop": 10,
       "refund": 36,
@@ -10475,7 +10194,7 @@ window.DOMINO_EDITOR_STAGES = [
      },
      {
       "name": "SORTING ARM",
-      "s": 2368,
+      "s": 2000,
       "lat": 90,
       "prop": 11,
       "refund": 40,
@@ -10495,7 +10214,7 @@ window.DOMINO_EDITOR_STAGES = [
      },
      {
       "name": "PAINT SPRAY",
-      "s": 3552,
+      "s": 3000,
       "lat": -90,
       "prop": 12,
       "refund": 44,
@@ -10515,7 +10234,7 @@ window.DOMINO_EDITOR_STAGES = [
      },
      {
       "name": "PACKING CRATE",
-      "s": 4736,
+      "s": 4000,
       "lat": 70,
       "prop": 13,
       "refund": 36,
@@ -10535,7 +10254,7 @@ window.DOMINO_EDITOR_STAGES = [
      },
      {
       "name": "STACKER",
-      "s": 5920,
+      "s": 5000,
       "lat": -70,
       "prop": 14,
       "refund": 40,
@@ -10556,59 +10275,59 @@ window.DOMINO_EDITOR_STAGES = [
     ],
     "tiles": [
      {
-      "s": 384,
+      "s": 300,
       "lat": 0,
       "kind": "recover"
      },
      {
-      "s": 1568,
+      "s": 1300,
       "lat": 100,
       "kind": "recover"
      },
      {
-      "s": 2944,
+      "s": 2500,
       "lat": -100,
       "kind": "recover"
      },
      {
-      "s": 4128,
+      "s": 3500,
       "lat": 100,
       "kind": "reset"
      },
      {
-      "s": 5312,
+      "s": 4500,
       "lat": -100,
       "kind": "reset"
      },
      {
-      "s": 6496,
+      "s": 5500,
       "lat": 0,
       "kind": "accel"
      },
      {
-      "s": 768,
+      "s": 600,
       "lat": 100,
       "kind": "decel"
      },
      {
-      "s": 1952,
+      "s": 1600,
       "lat": -100,
       "kind": "hint"
      },
      {
-      "s": 2200,
+      "s": 1800,
       "lat": 0,
       "kind": "hint"
      },
      {
-      "s": 5000,
+      "s": 4200,
       "lat": 0,
       "kind": "hint"
      }
     ],
     "intruder": {
-     "lo": 2400,
-     "hi": 4400,
+     "lo": 2000,
+     "hi": 3700,
      "lat": 100
     },
     "camera": [
@@ -10621,71 +10340,63 @@ window.DOMINO_EDITOR_STAGES = [
       170
      ],
      [
-      423,
-      668,
-      648,
-      32,
+      400,
+      662,
+      643,
+      33,
       32,
       168
      ],
      [
-      846,
-      666,
-      646,
-      32,
-      32,
-      166
-     ],
-     [
-      1269,
-      653,
-      635,
-      33,
-      31,
-      163
-     ],
-     [
-      1692,
-      661,
+      800,
+      660,
       641,
+      33,
+      32,
+      165
+     ],
+     [
+      1200,
+      658,
+      639,
       32,
       31,
-      161
+      162
      ],
      [
-      2116,
-      663,
-      626,
+      1600,
+      656,
+      637,
       32,
-      30,
-      144
+      31,
+      160
      ],
      [
-      2539,
+      2000,
+      662,
+      603,
+      33,
+      29,
+      125
+     ],
+     [
+      2400,
       670,
-      597,
-      32,
-      28,
-      113
-     ],
-     [
-      2962,
-      667,
-      560,
+      571,
       33,
       26,
-      82
+      90
      ],
      [
-      3385,
-      683,
-      539,
+      2800,
+      682,
+      542,
       32,
       24,
-      51
+      55
      ],
      [
-      3808,
+      3200,
       690,
       510,
       32,
@@ -10693,103 +10404,80 @@ window.DOMINO_EDITOR_STAGES = [
       20
      ],
      [
-      4231,
-      692,
-      508,
-      32,
-      19,
-      -8
-     ],
-     [
-      4654,
-      694,
-      506,
-      32,
-      16,
-      -36
-     ],
-     [
-      5077,
+      3600,
       687,
-      495,
+      503,
       32,
-      13,
-      -63
+      18,
+      -11
      ],
      [
-      5500,
-      699,
+      4000,
+      690,
       501,
-      31,
-      10,
-      -91
+      32,
+      15,
+      -42
      ],
      [
-      5924,
-      697,
-      517,
-      31,
-      11,
+      4400,
+      693,
+      499,
+      32,
+      12,
       -74
      ],
      [
-      6347,
-      690,
-      550,
+      4800,
+      696,
+      497,
       31,
-      16,
-      -13
+      8,
+      -105
      ],
      [
-      6770,
-      673,
-      575,
-      33,
-      21,
-      48
-     ],
-     [
-      7193,
-      677,
-      617,
+      5200,
+      687,
+      533,
       32,
-      27,
-      109
+      14,
+      -36
+     ],
+     [
+      5600,
+      680,
+      571,
+      32,
+      20,
+      32
+     ],
+     [
+      6000,
+      678,
+      612,
+      32,
+      26,
+      101
      ]
     ],
     "branches": [],
     "rule": {
      "kind": "conveyor",
-     "s": 3300,
-     "len": 1400
+     "s": 2800,
+     "len": 1200
     }
    },
    {
     "loop": {
-     "kind": "waypoints",
-     "points": [
-      [
-       -500,
-       900
-      ],
-      [
-       1200,
-       900
-      ],
-      [
-       1200,
-       -900
-      ],
-      [
-       -1200,
-       -900
-      ],
-      [
-       -1200,
-       900
-      ]
+     "kind": "rounded_rect",
+     "rect": [
+      -1200,
+      -900,
+      1200,
+      900
      ],
-     "fillet": 0,
+     "r": 717,
+     "start_x": 0,
      "lane": 220,
      "heights": {
       "mode": "const",
@@ -10799,7 +10487,7 @@ window.DOMINO_EDITOR_STAGES = [
     "tricks": [
      {
       "name": "KILN DOOR",
-      "s": 1184,
+      "s": 1000,
       "lat": 0,
       "prop": 15,
       "refund": 36,
@@ -10819,7 +10507,7 @@ window.DOMINO_EDITOR_STAGES = [
      },
      {
       "name": "STEAM VENT",
-      "s": 2400,
+      "s": 2100,
       "lat": 90,
       "prop": 16,
       "refund": 40,
@@ -10839,7 +10527,7 @@ window.DOMINO_EDITOR_STAGES = [
      },
      {
       "name": "STAMPING PRESS",
-      "s": 3584,
+      "s": 3100,
       "lat": -90,
       "prop": 17,
       "refund": 44,
@@ -10859,7 +10547,7 @@ window.DOMINO_EDITOR_STAGES = [
      },
      {
       "name": "QUALITY ARM",
-      "s": 4800,
+      "s": 4100,
       "lat": 70,
       "prop": 18,
       "refund": 36,
@@ -10879,7 +10567,7 @@ window.DOMINO_EDITOR_STAGES = [
      },
      {
       "name": "PALLET LIFT",
-      "s": 5984,
+      "s": 5100,
       "lat": -70,
       "prop": 19,
       "refund": 40,
@@ -10900,59 +10588,59 @@ window.DOMINO_EDITOR_STAGES = [
     ],
     "tiles": [
      {
-      "s": 384,
+      "s": 300,
       "lat": 0,
       "kind": "recover"
      },
      {
-      "s": 1600,
+      "s": 1400,
       "lat": 100,
       "kind": "recover"
      },
      {
-      "s": 2976,
+      "s": 2500,
       "lat": -100,
       "kind": "recover"
      },
      {
-      "s": 4192,
+      "s": 3600,
       "lat": 100,
       "kind": "reset"
      },
      {
-      "s": 5376,
+      "s": 4600,
       "lat": -100,
       "kind": "reset"
      },
      {
-      "s": 6592,
+      "s": 5600,
       "lat": 0,
       "kind": "accel"
      },
      {
-      "s": 800,
+      "s": 700,
       "lat": 100,
       "kind": "decel"
      },
      {
-      "s": 1984,
+      "s": 1700,
       "lat": -100,
       "kind": "hint"
      },
      {
-      "s": 2200,
+      "s": 1900,
       "lat": 0,
       "kind": "hint"
      },
      {
-      "s": 5000,
+      "s": 4300,
       "lat": 0,
       "kind": "hint"
      }
     ],
     "intruder": {
-     "lo": 2500,
-     "hi": 4500,
+     "lo": 2100,
+     "hi": 3800,
      "lat": 100
     },
     "camera": [
@@ -10965,71 +10653,63 @@ window.DOMINO_EDITOR_STAGES = [
       170
      ],
      [
-      468,
-      668,
-      648,
+      450,
+      663,
+      644,
       32,
       32,
       168
      ],
      [
-      935,
-      666,
-      646,
-      32,
-      32,
-      166
-     ],
-     [
-      1403,
-      653,
-      635,
-      33,
-      31,
-      163
-     ],
-     [
-      1870,
-      661,
+      900,
+      660,
       641,
+      33,
+      32,
+      165
+     ],
+     [
+      1350,
+      659,
+      640,
       32,
       31,
-      161
+      162
      ],
      [
-      2338,
-      663,
-      626,
+      1800,
+      657,
+      638,
       32,
-      30,
-      144
+      31,
+      160
      ],
      [
-      2805,
+      2250,
+      662,
+      603,
+      33,
+      29,
+      125
+     ],
+     [
+      2700,
       670,
-      597,
-      32,
-      28,
-      113
-     ],
-     [
-      3273,
-      667,
-      560,
+      571,
       33,
       26,
-      82
+      90
      ],
      [
-      3740,
-      683,
-      539,
+      3150,
+      682,
+      542,
       32,
       24,
-      51
+      55
      ],
      [
-      4208,
+      3600,
       690,
       510,
       32,
@@ -11037,103 +10717,80 @@ window.DOMINO_EDITOR_STAGES = [
       20
      ],
      [
-      4676,
-      692,
-      508,
+      4050,
+      688,
+      504,
       32,
-      19,
-      -8
+      18,
+      -11
      ],
      [
-      5143,
-      694,
-      506,
-      32,
-      16,
-      -36
-     ],
-     [
-      5611,
-      687,
-      495,
-      32,
-      13,
-      -63
-     ],
-     [
-      6078,
-      699,
+      4500,
+      690,
       501,
-      31,
-      10,
-      -91
+      32,
+      15,
+      -42
      ],
      [
-      6546,
-      697,
-      517,
-      31,
-      11,
+      4950,
+      694,
+      500,
+      32,
+      12,
       -74
      ],
      [
-      7013,
-      690,
-      550,
+      5400,
+      697,
+      498,
       31,
-      16,
-      -13
+      8,
+      -105
      ],
      [
-      7481,
-      673,
-      575,
-      33,
-      21,
-      48
-     ],
-     [
-      7948,
-      677,
-      617,
+      5850,
+      687,
+      533,
       32,
-      27,
-      109
+      14,
+      -36
+     ],
+     [
+      6300,
+      680,
+      571,
+      32,
+      20,
+      32
+     ],
+     [
+      6750,
+      678,
+      612,
+      32,
+      26,
+      101
      ]
     ],
     "branches": [],
     "rule": {
      "kind": "conveyor",
-     "s": 3300,
-     "len": 1400
+     "s": 2800,
+     "len": 1200
     }
    },
    {
     "loop": {
-     "kind": "waypoints",
-     "points": [
-      [
-       -500,
-       800
-      ],
-      [
-       1100,
-       800
-      ],
-      [
-       1100,
-       -800
-      ],
-      [
-       -1100,
-       -800
-      ],
-      [
-       -1100,
-       800
-      ]
+     "kind": "rounded_rect",
+     "rect": [
+      -1100,
+      -800,
+      1100,
+      800
      ],
-     "fillet": 0,
+     "r": 708,
+     "start_x": 0,
      "lane": 220,
      "heights": {
       "mode": "const",
@@ -11143,7 +10800,7 @@ window.DOMINO_EDITOR_STAGES = [
     "tricks": [
      {
       "name": "GIANT STAMP",
-      "s": 1344,
+      "s": 1100,
       "lat": 0,
       "prop": 20,
       "refund": 36,
@@ -11163,7 +10820,7 @@ window.DOMINO_EDITOR_STAGES = [
      },
      {
       "name": "GANTRY CRANE",
-      "s": 2720,
+      "s": 2300,
       "lat": 90,
       "prop": 21,
       "refund": 40,
@@ -11183,7 +10840,7 @@ window.DOMINO_EDITOR_STAGES = [
      },
      {
       "name": "MASTER SWITCH",
-      "s": 4064,
+      "s": 3400,
       "lat": -90,
       "prop": 22,
       "refund": 44,
@@ -11203,7 +10860,7 @@ window.DOMINO_EDITOR_STAGES = [
      },
      {
       "name": "MOTHER DOMINO",
-      "s": 5440,
+      "s": 4600,
       "lat": 70,
       "prop": 23,
       "refund": 36,
@@ -11224,59 +10881,59 @@ window.DOMINO_EDITOR_STAGES = [
     ],
     "tiles": [
      {
-      "s": 448,
+      "s": 400,
       "lat": 0,
       "kind": "recover"
      },
      {
-      "s": 1792,
+      "s": 1500,
       "lat": 100,
       "kind": "recover"
      },
      {
-      "s": 3168,
+      "s": 2700,
       "lat": -100,
       "kind": "recover"
      },
      {
-      "s": 4768,
+      "s": 4000,
       "lat": 100,
       "kind": "reset"
      },
      {
-      "s": 6112,
+      "s": 5100,
       "lat": -100,
       "kind": "reset"
      },
      {
-      "s": 896,
+      "s": 800,
       "lat": 0,
       "kind": "accel"
      },
      {
-      "s": 2240,
+      "s": 1900,
       "lat": 100,
       "kind": "decel"
      },
      {
-      "s": 3616,
+      "s": 3000,
       "lat": -100,
       "kind": "hint"
      },
      {
-      "s": 2000,
+      "s": 1700,
       "lat": 0,
       "kind": "hint"
      },
      {
-      "s": 4600,
+      "s": 3900,
       "lat": 0,
       "kind": "hint"
      }
     ],
     "intruder": {
-     "lo": 2300,
-     "hi": 4300,
+     "lo": 1900,
+     "hi": 3600,
      "lat": 100
     },
     "camera": [
@@ -11289,71 +10946,63 @@ window.DOMINO_EDITOR_STAGES = [
       170
      ],
      [
-      423,
-      668,
-      648,
-      32,
+      400,
+      662,
+      643,
+      33,
       32,
       168
      ],
      [
-      846,
-      666,
-      646,
-      32,
-      32,
-      166
-     ],
-     [
-      1269,
-      653,
-      635,
-      33,
-      31,
-      163
-     ],
-     [
-      1692,
-      661,
+      800,
+      660,
       641,
+      33,
+      32,
+      165
+     ],
+     [
+      1200,
+      658,
+      639,
       32,
       31,
-      161
+      162
      ],
      [
-      2116,
-      663,
-      626,
+      1600,
+      656,
+      637,
       32,
-      30,
-      144
+      31,
+      160
      ],
      [
-      2539,
+      2000,
+      662,
+      603,
+      33,
+      29,
+      125
+     ],
+     [
+      2400,
       670,
-      597,
-      32,
-      28,
-      113
-     ],
-     [
-      2962,
-      667,
-      560,
+      571,
       33,
       26,
-      82
+      90
      ],
      [
-      3385,
-      683,
-      539,
+      2800,
+      682,
+      542,
       32,
       24,
-      51
+      55
      ],
      [
-      3808,
+      3200,
       690,
       510,
       32,
@@ -11361,75 +11010,67 @@ window.DOMINO_EDITOR_STAGES = [
       20
      ],
      [
-      4231,
-      692,
-      508,
-      32,
-      19,
-      -8
-     ],
-     [
-      4654,
-      694,
-      506,
-      32,
-      16,
-      -36
-     ],
-     [
-      5077,
+      3600,
       687,
-      495,
+      503,
       32,
-      13,
-      -63
+      18,
+      -11
      ],
      [
-      5500,
-      699,
+      4000,
+      690,
       501,
-      31,
-      10,
-      -91
+      32,
+      15,
+      -42
      ],
      [
-      5924,
-      697,
-      517,
-      31,
-      11,
+      4400,
+      693,
+      499,
+      32,
+      12,
       -74
      ],
      [
-      6347,
-      690,
-      550,
+      4800,
+      696,
+      497,
       31,
-      16,
-      -13
+      8,
+      -105
      ],
      [
-      6770,
-      673,
-      575,
-      33,
-      21,
-      48
-     ],
-     [
-      7193,
-      677,
-      617,
+      5200,
+      687,
+      533,
       32,
-      27,
-      109
+      14,
+      -36
+     ],
+     [
+      5600,
+      680,
+      571,
+      32,
+      20,
+      32
+     ],
+     [
+      6000,
+      678,
+      612,
+      32,
+      26,
+      101
      ]
     ],
     "branches": [],
     "rule": {
      "kind": "conveyor",
-     "s": 3100,
-     "len": 1400
+     "s": 2600,
+     "len": 1200
     }
    }
   ],
@@ -11469,7 +11110,7 @@ window.DOMINO_EDITOR_STAGES = [
   },
   "scenery": [
    {
-    "x": -340,
+    "x": 159,
     "y": 0,
     "z": 421,
     "model": 2,
@@ -11477,7 +11118,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -84,
+    "x": 414,
     "y": 0,
     "z": 369,
     "model": 3,
@@ -11485,127 +11126,175 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 172,
+    "x": 546,
     "y": 0,
-    "z": 466,
+    "z": 459,
     "model": 4,
-    "angle": 180,
+    "angle": 196,
     "variant": 0
    },
    {
-    "x": 428,
+    "x": 623,
     "y": 0,
-    "z": 413,
-    "model": 5,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 684,
-    "y": 0,
-    "z": 360,
+    "z": 293,
     "model": 6,
-    "angle": 180,
+    "angle": 237,
     "variant": 0
    },
    {
-    "x": 696,
+    "x": 747,
     "y": 0,
-    "z": 136,
-    "model": 2,
+    "z": 259,
+    "model": 7,
+    "angle": 257,
+    "variant": 0
+   },
+   {
+    "x": 705,
+    "y": 0,
+    "z": 104,
+    "model": 8,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": 643,
+    "x": 652,
     "y": 0,
-    "z": -120,
-    "model": 3,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 741,
-    "y": 0,
-    "z": -376,
-    "model": 4,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 444,
-    "y": 0,
-    "z": -327,
+    "z": -151,
     "model": 9,
-    "angle": 0,
+    "angle": 270,
     "variant": 0
    },
    {
-    "x": 188,
+    "x": 739,
     "y": 0,
-    "z": -424,
+    "z": -255,
     "model": 10,
-    "angle": 0,
+    "angle": 289,
     "variant": 0
    },
    {
-    "x": -68,
+    "x": 577,
     "y": 0,
-    "z": -371,
-    "model": 2,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -324,
-    "y": 0,
-    "z": -468,
+    "z": -314,
     "model": 3,
-    "angle": 0,
+    "angle": 330,
     "variant": 0
    },
    {
-    "x": -580,
+    "x": 542,
     "y": 0,
-    "z": -415,
+    "z": -434,
     "model": 4,
-    "angle": 0,
+    "angle": 350,
     "variant": 0
    },
    {
-    "x": -734,
+    "x": 366,
     "y": 0,
-    "z": -362,
+    "z": -388,
     "model": 5,
     "angle": 0,
     "variant": 0
    },
    {
-    "x": -699,
+    "x": 112,
     "y": 0,
-    "z": 16,
-    "model": 10,
-    "angle": 90,
+    "z": -335,
+    "model": 6,
+    "angle": 0,
     "variant": 0
    },
    {
-    "x": -646,
+    "x": -143,
     "y": 0,
-    "z": 272,
-    "model": 2,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -548,
-    "y": 0,
-    "z": 382,
+    "z": -432,
     "model": 7,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -398,
+    "y": 0,
+    "z": -379,
+    "model": 8,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -609,
+    "y": 0,
+    "z": -389,
+    "model": 10,
+    "angle": 35,
+    "variant": 0
+   },
+   {
+    "x": -756,
+    "y": 0,
+    "z": -268,
+    "model": 3,
+    "angle": 76,
+    "variant": 0
+   },
+   {
+    "x": -715,
+    "y": 0,
+    "z": -119,
+    "model": 4,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": -663,
+    "y": 0,
+    "z": 135,
+    "model": 5,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": -751,
+    "y": 0,
+    "z": 253,
+    "model": 6,
+    "angle": 108,
+    "variant": 0
+   },
+   {
+    "x": -586,
+    "y": 0,
+    "z": 321,
+    "model": 8,
+    "angle": 149,
+    "variant": 0
+   },
+   {
+    "x": -550,
+    "y": 0,
+    "z": 443,
+    "model": 9,
+    "angle": 169,
+    "variant": 0
+   },
+   {
+    "x": -382,
+    "y": 0,
+    "z": 399,
+    "model": 10,
     "angle": 180,
     "variant": 0
    },
    {
-    "x": -404,
+    "x": -127,
+    "y": 0,
+    "z": 346,
+    "model": 2,
+    "angle": 180,
+    "variant": 0
+   },
+   {
+    "x": 96,
     "y": 0,
     "z": 1360,
     "model": 9,
@@ -11613,7 +11302,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -180,
+    "x": 319,
     "y": 0,
     "z": 1421,
     "model": 8,
@@ -11621,119 +11310,119 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 44,
+    "x": 587,
     "y": 0,
-    "z": 1341,
+    "z": 1337,
     "model": 2,
-    "angle": 0,
+    "angle": 6,
     "variant": 0
    },
    {
-    "x": 268,
+    "x": 960,
     "y": 0,
-    "z": 1402,
+    "z": 1305,
     "model": 3,
-    "angle": 0,
+    "angle": 24,
     "variant": 0
    },
    {
-    "x": 492,
+    "x": 1321,
     "y": 0,
-    "z": 1463,
+    "z": 1150,
     "model": 7,
-    "angle": 0,
+    "angle": 42,
     "variant": 0
    },
    {
-    "x": 716,
+    "x": 1508,
     "y": 0,
-    "z": 1383,
+    "z": 807,
     "model": 5,
-    "angle": 0,
+    "angle": 59,
     "variant": 0
    },
    {
-    "x": 940,
+    "x": 1709,
     "y": 0,
-    "z": 1444,
+    "z": 477,
     "model": 6,
-    "angle": 0,
+    "angle": 77,
     "variant": 0
    },
    {
-    "x": 1164,
+    "x": 1664,
     "y": 0,
-    "z": 1364,
+    "z": 135,
     "model": 9,
-    "angle": 0,
+    "angle": 90,
     "variant": 0
    },
    {
     "x": 1725,
     "y": 0,
-    "z": 712,
+    "z": -88,
     "model": 8,
     "angle": 90,
     "variant": 0
    },
    {
-    "x": 1646,
+    "x": 1625,
     "y": 0,
-    "z": 488,
+    "z": -399,
     "model": 2,
-    "angle": 90,
+    "angle": 101,
     "variant": 0
    },
    {
-    "x": 1706,
+    "x": 1557,
     "y": 0,
-    "z": 264,
+    "z": -768,
     "model": 3,
-    "angle": 90,
+    "angle": 119,
     "variant": 0
    },
    {
-    "x": 1767,
+    "x": 1368,
     "y": 0,
-    "z": 40,
+    "z": -1113,
     "model": 7,
-    "angle": 90,
+    "angle": 137,
     "variant": 0
    },
    {
-    "x": 1688,
+    "x": 1007,
     "y": 0,
-    "z": -184,
+    "z": -1267,
     "model": 5,
-    "angle": 90,
+    "angle": 155,
     "variant": 0
    },
    {
-    "x": 1748,
+    "x": 658,
     "y": 0,
-    "z": -408,
+    "z": -1436,
     "model": 6,
-    "angle": 90,
+    "angle": 173,
     "variant": 0
    },
    {
-    "x": 1669,
+    "x": 366,
     "y": 0,
-    "z": -632,
+    "z": -1369,
     "model": 9,
-    "angle": 90,
+    "angle": 180,
     "variant": 0
    },
    {
-    "x": 1729,
+    "x": 143,
     "y": 0,
-    "z": -856,
+    "z": -1429,
     "model": 8,
-    "angle": 90,
+    "angle": 180,
     "variant": 0
    },
    {
-    "x": 1020,
+    "x": -80,
     "y": 0,
     "z": -1350,
     "model": 2,
@@ -11741,7 +11430,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 796,
+    "x": -303,
     "y": 0,
     "z": -1411,
     "model": 3,
@@ -11749,159 +11438,119 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 572,
+    "x": -561,
     "y": 0,
-    "z": -1331,
+    "z": -1329,
     "model": 7,
-    "angle": 180,
+    "angle": 185,
     "variant": 0
    },
    {
-    "x": 348,
+    "x": -931,
     "y": 0,
-    "z": -1392,
+    "z": -1306,
     "model": 5,
-    "angle": 180,
+    "angle": 203,
     "variant": 0
    },
    {
-    "x": 124,
+    "x": -1292,
     "y": 0,
-    "z": -1452,
+    "z": -1161,
     "model": 6,
-    "angle": 180,
+    "angle": 220,
     "variant": 0
    },
    {
-    "x": -100,
+    "x": -1485,
     "y": 0,
-    "z": -1373,
+    "z": -824,
     "model": 9,
-    "angle": 180,
+    "angle": 238,
     "variant": 0
    },
    {
-    "x": -324,
+    "x": -1692,
     "y": 0,
-    "z": -1434,
+    "z": -501,
     "model": 8,
-    "angle": 180,
+    "angle": 256,
     "variant": 0
    },
    {
-    "x": -548,
+    "x": -1654,
     "y": 0,
-    "z": -1354,
-    "model": 2,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -772,
-    "y": 0,
-    "z": -1415,
-    "model": 3,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -996,
-    "y": 0,
-    "z": -1336,
-    "model": 7,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -1696,
-    "y": 0,
-    "z": -880,
-    "model": 5,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -1757,
-    "y": 0,
-    "z": -656,
-    "model": 6,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -1677,
-    "y": 0,
-    "z": -432,
-    "model": 9,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -1738,
-    "y": 0,
-    "z": -208,
-    "model": 8,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -1659,
-    "y": 0,
-    "z": 16,
+    "z": -151,
     "model": 2,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": -1719,
+    "x": -1715,
     "y": 0,
-    "z": 240,
+    "z": 72,
     "model": 3,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": -1640,
+    "x": -1620,
     "y": 0,
-    "z": 464,
+    "z": 371,
     "model": 7,
-    "angle": 270,
+    "angle": 280,
     "variant": 0
    },
    {
-    "x": -1701,
+    "x": -1561,
     "y": 0,
-    "z": 688,
+    "z": 739,
     "model": 5,
-    "angle": 270,
+    "angle": 298,
     "variant": 0
    },
    {
-    "x": -1188,
+    "x": -1382,
     "y": 0,
-    "z": 1461,
+    "z": 1086,
     "model": 6,
-    "angle": 0,
+    "angle": 316,
     "variant": 0
    },
    {
-    "x": -964,
+    "x": -1027,
     "y": 0,
-    "z": 1382,
+    "z": 1246,
     "model": 9,
-    "angle": 0,
+    "angle": 334,
     "variant": 0
    },
    {
-    "x": -740,
+    "x": -684,
     "y": 0,
-    "z": 1442,
+    "z": 1422,
     "model": 8,
+    "angle": 351,
+    "variant": 0
+   },
+   {
+    "x": -382,
+    "y": 0,
+    "z": 1359,
+    "model": 2,
     "angle": 0,
     "variant": 0
    },
    {
-    "x": -200,
+    "x": -159,
+    "y": 0,
+    "z": 1419,
+    "model": 3,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 300,
     "y": 0,
     "z": 600,
     "model": 9,
@@ -11912,48 +11561,40 @@ window.DOMINO_EDITOR_STAGES = [
     "x": 600,
     "y": 0,
     "z": 600,
-    "model": 8,
-    "angle": 180,
+    "model": 6,
+    "angle": 199,
     "variant": 0
    },
    {
-    "x": 1000,
+    "x": 800,
     "y": 0,
-    "z": 600,
-    "model": 9,
-    "angle": 180,
+    "z": 500,
+    "model": 8,
+    "angle": 232,
     "variant": 0
    },
    {
     "x": 900,
     "y": 0,
     "z": 200,
-    "model": 8,
-    "angle": 270,
+    "model": 9,
+    "angle": 265,
     "variant": 0
    },
    {
     "x": 900,
     "y": 0,
     "z": -200,
-    "model": 9,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 900,
-    "y": 0,
-    "z": -600,
     "model": 6,
     "angle": 270,
     "variant": 0
    },
    {
-    "x": 1100,
+    "x": 800,
     "y": 0,
-    "z": -600,
+    "z": -400,
     "model": 8,
-    "angle": 0,
+    "angle": 302,
     "variant": 0
    },
    {
@@ -11961,11 +11602,11 @@ window.DOMINO_EDITOR_STAGES = [
     "y": 0,
     "z": -600,
     "model": 9,
-    "angle": 0,
+    "angle": 335,
     "variant": 0
    },
    {
-    "x": 300,
+    "x": 400,
     "y": 0,
     "z": -600,
     "model": 6,
@@ -11973,7 +11614,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -200,
+    "x": 0,
     "y": 0,
     "z": -600,
     "model": 8,
@@ -11981,57 +11622,121 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -600,
+    "x": -400,
     "y": 0,
     "z": -600,
     "model": 9,
     "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -1000,
-    "y": 0,
-    "z": -600,
-    "model": 6,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -900,
-    "y": 0,
-    "z": -300,
-    "model": 9,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -900,
-    "y": 0,
-    "z": 100,
-    "model": 6,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -900,
-    "y": 0,
-    "z": 600,
-    "model": 8,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": -1100,
-    "y": 0,
-    "z": 600,
-    "model": 9,
-    "angle": 180,
     "variant": 0
    },
    {
     "x": -700,
     "y": 0,
+    "z": -600,
+    "model": 6,
+    "angle": 30,
+    "variant": 0
+   },
+   {
+    "x": -900,
+    "y": 0,
+    "z": -100,
+    "model": 9,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": -900,
+    "y": 0,
+    "z": 200,
+    "model": 6,
+    "angle": 100,
+    "variant": 0
+   },
+   {
+    "x": -800,
+    "y": 0,
+    "z": 500,
+    "model": 8,
+    "angle": 133,
+    "variant": 0
+   },
+   {
+    "x": -600,
+    "y": 0,
     "z": 600,
+    "model": 9,
+    "angle": 166,
+    "variant": 0
+   },
+   {
+    "x": -300,
+    "y": 0,
+    "z": 600,
+    "model": 6,
+    "angle": 180,
+    "variant": 0
+   },
+   {
+    "x": 400,
+    "y": 0,
+    "z": 1200,
+    "model": 9,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 900,
+    "y": 0,
+    "z": 1100,
+    "model": 6,
+    "angle": 26,
+    "variant": 0
+   },
+   {
+    "x": 1400,
+    "y": 0,
+    "z": 700,
+    "model": 8,
+    "angle": 59,
+    "variant": 0
+   },
+   {
+    "x": 1500,
+    "y": 0,
+    "z": 200,
+    "model": 9,
+    "angle": 90,
+    "variant": 0
+   },
+   {
+    "x": 1500,
+    "y": 0,
+    "z": -300,
+    "model": 6,
+    "angle": 96,
+    "variant": 0
+   },
+   {
+    "x": 1300,
+    "y": 0,
+    "z": -800,
+    "model": 8,
+    "angle": 129,
+    "variant": 0
+   },
+   {
+    "x": 800,
+    "y": 0,
+    "z": -1100,
+    "model": 9,
+    "angle": 163,
+    "variant": 0
+   },
+   {
+    "x": 300,
+    "y": 0,
+    "z": -1200,
     "model": 6,
     "angle": 180,
     "variant": 0
@@ -12039,119 +11744,31 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -100,
     "y": 0,
-    "z": 1200,
-    "model": 9,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 300,
-    "y": 0,
-    "z": 1200,
-    "model": 6,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 700,
-    "y": 0,
-    "z": 1200,
-    "model": 8,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 1100,
-    "y": 0,
-    "z": 1200,
-    "model": 9,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 1500,
-    "y": 0,
-    "z": 600,
-    "model": 6,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 1500,
-    "y": 0,
-    "z": 100,
-    "model": 8,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 1500,
-    "y": 0,
-    "z": -300,
-    "model": 9,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 1500,
-    "y": 0,
-    "z": -700,
-    "model": 6,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 1000,
-    "y": 0,
     "z": -1200,
     "model": 8,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 200,
-    "y": 0,
-    "z": -1200,
-    "model": 6,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -300,
-    "y": 0,
-    "z": -1200,
-    "model": 8,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -700,
-    "y": 0,
-    "z": -1200,
-    "model": 9,
     "angle": 180,
     "variant": 0
    },
    {
     "x": -1100,
     "y": 0,
-    "z": -1200,
+    "z": -1000,
     "model": 6,
-    "angle": 180,
+    "angle": 218,
     "variant": 0
    },
    {
-    "x": -1500,
+    "x": -1400,
     "y": 0,
-    "z": -600,
+    "z": -500,
     "model": 8,
-    "angle": 270,
+    "angle": 251,
     "variant": 0
    },
    {
     "x": -1500,
     "y": 0,
-    "z": -200,
+    "z": 0,
     "model": 9,
     "angle": 270,
     "variant": 0
@@ -12159,29 +11776,29 @@ window.DOMINO_EDITOR_STAGES = [
    {
     "x": -1500,
     "y": 0,
-    "z": 200,
+    "z": 500,
     "model": 6,
-    "angle": 270,
+    "angle": 288,
     "variant": 0
    },
    {
-    "x": -1500,
+    "x": -1100,
     "y": 0,
-    "z": 700,
+    "z": 1000,
     "model": 8,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": -1000,
-    "y": 0,
-    "z": 1200,
-    "model": 9,
-    "angle": 0,
+    "angle": 321,
     "variant": 0
    },
    {
     "x": -600,
+    "y": 0,
+    "z": 1200,
+    "model": 9,
+    "angle": 354,
+    "variant": 0
+   },
+   {
+    "x": -200,
     "y": 0,
     "z": 1200,
     "model": 6,
@@ -12245,30 +11862,15 @@ window.DOMINO_EDITOR_STAGES = [
   "parts": [
    {
     "loop": {
-     "kind": "waypoints",
-     "points": [
-      [
-       -500,
-       900
-      ],
-      [
-       1200,
-       900
-      ],
-      [
-       1200,
-       -900
-      ],
-      [
-       -1200,
-       -900
-      ],
-      [
-       -1200,
-       900
-      ]
+     "kind": "rounded_rect",
+     "rect": [
+      -1200,
+      -900,
+      1200,
+      900
      ],
-     "fillet": 0,
+     "r": 717,
+     "start_x": 0,
      "lane": 240,
      "heights": {
       "mode": "const",
@@ -12278,7 +11880,7 @@ window.DOMINO_EDITOR_STAGES = [
     "tricks": [
      {
       "name": "CUSHION FORT",
-      "s": 700,
+      "s": 600,
       "lat": 0,
       "prop": 11,
       "refund": 38,
@@ -12298,7 +11900,7 @@ window.DOMINO_EDITOR_STAGES = [
      },
      {
       "name": "BOOK TOWER",
-      "s": 1650,
+      "s": 1400,
       "lat": 90,
       "prop": 12,
       "refund": 42,
@@ -12318,7 +11920,7 @@ window.DOMINO_EDITOR_STAGES = [
      },
      {
       "name": "TOY TRUCK",
-      "s": 2600,
+      "s": 2200,
       "lat": -90,
       "prop": 13,
       "refund": 46,
@@ -12338,7 +11940,7 @@ window.DOMINO_EDITOR_STAGES = [
      },
      {
       "name": "MARBLE MINE",
-      "s": 3550,
+      "s": 3000,
       "lat": 0,
       "prop": 14,
       "refund": 38,
@@ -12358,7 +11960,7 @@ window.DOMINO_EDITOR_STAGES = [
      },
      {
       "name": "BLANKET CAMP",
-      "s": 4500,
+      "s": 3800,
       "lat": 90,
       "prop": 15,
       "refund": 42,
@@ -12378,7 +11980,7 @@ window.DOMINO_EDITOR_STAGES = [
      },
      {
       "name": "TV AERIAL",
-      "s": 5450,
+      "s": 4700,
       "lat": -90,
       "prop": 16,
       "refund": 46,
@@ -12398,7 +12000,7 @@ window.DOMINO_EDITOR_STAGES = [
      },
      {
       "name": "PILLOW TENT",
-      "s": 6400,
+      "s": 5500,
       "lat": 0,
       "prop": 17,
       "refund": 16,
@@ -12418,7 +12020,7 @@ window.DOMINO_EDITOR_STAGES = [
      },
      {
       "name": "PENCIL CUP",
-      "s": 7250,
+      "s": 6200,
       "lat": 90,
       "prop": 18,
       "refund": 16,
@@ -12439,59 +12041,59 @@ window.DOMINO_EDITOR_STAGES = [
     ],
     "tiles": [
      {
-      "s": 250,
+      "s": 200,
       "lat": 0,
       "kind": "recover"
-     },
-     {
-      "s": 1200,
-      "lat": 100,
-      "kind": "recover"
-     },
-     {
-      "s": 4000,
-      "lat": -100,
-      "kind": "recover"
-     },
-     {
-      "s": 2300,
-      "lat": 100,
-      "kind": "reset"
-     },
-     {
-      "s": 5900,
-      "lat": -100,
-      "kind": "reset"
-     },
-     {
-      "s": 6850,
-      "lat": 0,
-      "kind": "accel"
      },
      {
       "s": 1000,
       "lat": 100,
+      "kind": "recover"
+     },
+     {
+      "s": 3400,
+      "lat": -100,
+      "kind": "recover"
+     },
+     {
+      "s": 2000,
+      "lat": 100,
+      "kind": "reset"
+     },
+     {
+      "s": 5000,
+      "lat": -100,
+      "kind": "reset"
+     },
+     {
+      "s": 5900,
+      "lat": 0,
+      "kind": "accel"
+     },
+     {
+      "s": 900,
+      "lat": 100,
       "kind": "decel"
      },
      {
-      "s": 2050,
+      "s": 1800,
       "lat": -100,
       "kind": "hint"
      },
      {
-      "s": 2800,
+      "s": 2400,
       "lat": 0,
       "kind": "hint"
      },
      {
-      "s": 5600,
+      "s": 4800,
       "lat": 0,
       "kind": "hint"
      }
     ],
     "intruder": {
-     "lo": 2900,
-     "hi": 5200,
+     "lo": 2500,
+     "hi": 4400,
      "lat": 110
     },
     "camera": [
@@ -12504,71 +12106,63 @@ window.DOMINO_EDITOR_STAGES = [
       170
      ],
      [
-      468,
-      668,
-      648,
+      450,
+      663,
+      644,
       32,
       32,
       168
      ],
      [
-      935,
-      666,
-      646,
-      32,
-      32,
-      166
-     ],
-     [
-      1403,
-      653,
-      635,
-      33,
-      31,
-      163
-     ],
-     [
-      1870,
-      661,
+      900,
+      660,
       641,
+      33,
+      32,
+      165
+     ],
+     [
+      1350,
+      659,
+      640,
       32,
       31,
-      161
+      162
      ],
      [
-      2338,
-      663,
-      626,
+      1800,
+      657,
+      638,
       32,
-      30,
-      144
+      31,
+      160
      ],
      [
-      2805,
+      2250,
+      662,
+      603,
+      33,
+      29,
+      125
+     ],
+     [
+      2700,
       670,
-      597,
-      32,
-      28,
-      113
-     ],
-     [
-      3273,
-      667,
-      560,
+      571,
       33,
       26,
-      82
+      90
      ],
      [
-      3740,
-      683,
-      539,
+      3150,
+      682,
+      542,
       32,
       24,
-      51
+      55
      ],
      [
-      4208,
+      3600,
       690,
       510,
       32,
@@ -12576,75 +12170,67 @@ window.DOMINO_EDITOR_STAGES = [
       20
      ],
      [
-      4676,
-      692,
-      508,
+      4050,
+      688,
+      504,
       32,
-      19,
-      -8
+      18,
+      -11
      ],
      [
-      5143,
-      694,
-      506,
-      32,
-      16,
-      -36
-     ],
-     [
-      5611,
-      687,
-      495,
-      32,
-      13,
-      -63
-     ],
-     [
-      6078,
-      699,
+      4500,
+      690,
       501,
-      31,
-      10,
-      -91
+      32,
+      15,
+      -42
      ],
      [
-      6546,
-      697,
-      517,
-      31,
-      11,
+      4950,
+      694,
+      500,
+      32,
+      12,
       -74
      ],
      [
-      7013,
-      690,
-      550,
+      5400,
+      697,
+      498,
       31,
-      16,
-      -13
+      8,
+      -105
      ],
      [
-      7481,
-      673,
-      575,
-      33,
-      21,
-      48
-     ],
-     [
-      7948,
-      677,
-      617,
+      5850,
+      687,
+      533,
       32,
-      27,
-      109
+      14,
+      -36
+     ],
+     [
+      6300,
+      680,
+      571,
+      32,
+      20,
+      32
+     ],
+     [
+      6750,
+      678,
+      612,
+      32,
+      26,
+      101
      ]
     ],
     "branches": [],
     "rule": {
      "kind": "playroom",
      "s": 0,
-     "len": 520
+     "len": 400
     }
    }
   ],

@@ -1,3 +1,23 @@
+# Mr. Domino 2: smooth rounded loop tracks and no-skip domino laying (45th build, 2 January 2027) - GoFile
+
+`mr_domino_2.zip` (337,497,205 B, md5 `a2566c48ebd8eed9cc125e81805d6dbe`; `mr_domino_2.bin` + `mr_domino_2.cue` + `mrdom2.exe`).
+GoFile download: https://gofile.io/d/bdgAXcOd . The 45th build makes every main loop a smooth rounded track like the
+original's circular tracks: no sharp corners or 45-degree chamfers, the heading turns only a little every track sample,
+and the board cells are curved squares that follow the path, so the route is clear and the view never snaps to a new
+direction. The stage 1 white room-change flash is removed. Holding the lay button while running fast now puts one
+domino on every 100-unit floor cell with no skipped cell. The three bent branches use 45-degree bevels with a 500-unit
+fillet so their own board cells turn cleanly. Stage 3 (Diner Kitchen) is a rounded rectangle loop too. Open branch
+boards are drawn first with an end cap up to the join, and the main loop board last, so every fork/join keeps one
+whole main-loop cell and no strip of floor shows through. Details: 45th build note in `games_source/mr_domino_2_psx/README.md`.
+
+- `mr_domino_2.bin` - 388,806,768 B (165,309 sectors), md5 `02bcfee2d15ad8d7058b49ead2d59d5d`; `mrdom2.exe` inside 976,896 B, md5 `f2e2c827f496012a21efe7c68ed8d7a6`.
+- `mr_domino_2.cue` - 347 B, md5 `8c030221c7a85faecc17dbf69b1aba9b` (track 1 data + the seven CD-DA audio tracks 2..8, no pregap). The music is in the data track (`MOV/MUSIC.VAG`, SPU ADPCM) and does not need CD-DA or CD-XA decoding.
+- Copy both files to `roms/PSX` and open the `.cue` on the RG DS Plus (RetroArch pcsx_rearmed). XA decoding and CD audio can stay on or off; the music still plays.
+- Checked in pcsx_rearmed (HLE BIOS), final disc: Quick Mart normal run from emulator frame 1500 to 3300 (`s=487..3832`, state ST_RUN) through the big rounded top-right turn; screenshots at emulator frames 2400, 2700, 2900, 3000 and 3300; viewed frames 2400 and 3000 show the wood and checkerboard cells curving with the path, the gold arrow following the turn and no white flash at the room boundary. Holding UP + laying (fast) from emulator frame 1420: RAM samples at frames 1600..2080 show 9..28 dominoes in cells 300, 400, ... 3000, every step 100 units, 0 skipped cells, all in lane 0.
+- NOT checked: RG DS Plus and real PSX hardware, sound by ear, stages 2-8 (including the new stage 3 rounded loop) and branches in the emulator (host harness, editor and generator checks only).
+- Build from the Mr. Domino 2 chat (`games_source/mr_domino_2_psx` on branch `freebuff/b8e3c63e38b8b11e8ce8c3a4`, merged to `main`). Host harness 744 pass 0 fail ALL OK; engine test 750 pass 0 fail; editor 141 pass 0 fail; tasks 36/0, knowledge 41/0, docs 86/0; `gen_routes.py`, `gen_camera.py`, `stage_data.py`, `make_editor_data.py` and `make_track.py` `--check` pass.
+- Previous build (44th build, 1 January 2027, 45-degree diagonal corner turns): GoFile https://gofile.io/d/BiqCsrI6 (zip 337,454,138 B, md5 `177f22f427cf8633f29a04eae95cea2c`; bin md5 `0a8f551e0e464bbc4669b2e15ddd2058`).
+
 # Mr. Domino 2: the original's 45-degree diagonal corner turns at constant world speed (44th build, 1 January 2027) - GoFile
 
 `mr_domino_2.zip` (337,454,138 B, md5 `177f22f427cf8633f29a04eae95cea2c`; `mr_domino_2.bin` + `mr_domino_2.cue` + `mrdom2.exe`).

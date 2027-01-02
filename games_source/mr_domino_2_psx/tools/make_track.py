@@ -179,12 +179,24 @@ def main_corners(part, L):
 
 
 def resample(pts):
-    out = [pts[0]]; acc = 0
+    """Resample a closed polyline into n samples of equal arc length.  n is the nearest multiple of 25 to the
+    perimeter / STEP, so (n * STEP) is a multiple of 100 (n*32 is divisible by 100 when n is a multiple of 25):
+    the 100-unit board cells tile the loop with no seam.  Spacing is uniform right around the loop (the closing
+    gap equals every other gap), so there is no speed or cell step at s=0."""
+    segs = []; cum = [0.0]
     for (ax, az), (bx, bz) in zip(pts, pts[1:] + pts[:1]):
-        d = math.hypot(bx - ax, bz - az); acc += d
-        while acc >= STEP:
-            t = 1 - (acc - STEP) / d if d else 0
-            out.append((ax + (bx - ax) * t, az + (bz - az) * t)); acc -= STEP
+        d = math.hypot(bx - ax, bz - az)
+        segs.append((ax, az, bx, bz, d)); cum.append(cum[-1] + d)
+    total = cum[-1]
+    n = max(25, int(math.floor(total / STEP / 25.0 + 0.5)) * 25)
+    out = []; si = 0
+    for k in range(n):
+        d = total * k / n
+        while si < len(segs) - 1 and d >= cum[si + 1]:
+            si += 1
+        ax, az, bx, bz, ln = segs[si]
+        t = 0.0 if ln < 1e-9 else (d - cum[si]) / ln
+        out.append((ax + (bx - ax) * t, az + (bz - az) * t))
     return out
 
 
@@ -385,8 +397,8 @@ def main():
                 except ValueError as e:
                     sys.exit(str(e))
                 bname = name + "B" + str(k)
-                out += emit_open(bname, info["pts"], info["y"], info["fork_s"], info["join_s"],
-                                 poly_corners(info["rwpts"], False, 0, 0, info["wpts"], info.get("s_eng")))
+                bcorners = [] if br.get("fillet") else poly_corners(info["rwpts"], False, 0, 0, info["wpts"], info.get("s_eng"))
+                out += emit_open(bname, info["pts"], info["y"], info["fork_s"], info["join_s"], bcorners)
                 notes.append("%s branch %d units, fork s=%d join s=%d" % (bname, info["len"], info["fork_s"], info["join_s"]))
     old = open(OUT).read() if os.path.exists(OUT) else None
     if "--check" in sys.argv:

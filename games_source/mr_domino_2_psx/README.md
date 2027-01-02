@@ -5,24 +5,23 @@ This folder mirrors it so Joy and Freebuff can see the code. Freebuff cannot ope
 2026-12-09 front-end and rules work (character select, SLOW/FAST, pause, results, chain tuning) was made
 here and must be copied back there.
 
-## Current disc: 44th build (1 January 2027)
+## Current disc: 45th build (2 January 2027)
 
-`mr_domino_2.bin` 388,832,640 B (165,320 sectors, md5 `0a8f551e0e464bbc4669b2e15ddd2058`) + `mr_domino_2.cue`
-347 B (8 tracks: 1 data + 7 audio, md5 `8599ee0e52298bc73c937cfa2cbf0104`), built from this folder. The songs
+`mr_domino_2.bin` 388,806,768 B (165,309 sectors, md5 `02bcfee2d15ad8d7058b49ead2d59d5d`) + `mr_domino_2.cue`
+347 B (8 tracks: 1 data + 7 audio, md5 `8c030221c7a85faecc17dbf69b1aba9b`), built from this folder. The songs
 are raw SPU ADPCM in the data track (`MOV/MUSIC.VAG`) played by the SPU through ordinary 2x `CdRead` data
 reads on voices 20/21, so the music plays with CD-XA decoding off and CD audio off. The seven CD-DA audio
 tracks 2..8 are kept, so it is the complete 300+ MB disc. It is too large for GitHub: the GoFile download is
-`mr_domino_2.zip` (337,454,138 B, md5 `177f22f427cf8633f29a04eae95cea2c`) at https://gofile.io/d/BiqCsrI6
+`mr_domino_2.zip` (337,497,205 B, md5 `a2566c48ebd8eed9cc125e81805d6dbe`) at https://gofile.io/d/bdgAXcOd
 (see `downloads/README.md`). On the RG DS Plus: copy `mr_domino_2.bin` and `mr_domino_2.cue` to `roms/PSX` and
-open the `.cue` with RetroArch pcsx_rearmed. This build fixes the corner turns to match the original game: every
-grid corner is a 45-degree diagonal cell run (4 diagonal steps / 5 cells at the centre lane, 7 steps / 8 cells in
-the lane shifted 300 units outside, fewer inside), headings step 45 degrees at a time, the lane offset turns with
-the corner and the world speed stays constant through the diagonal; board cells, the gold kite, pads, tiles and the
-editor follow the same corners. It keeps
-the 43rd build's room-varied camera rails, single-shot 30-frame trick cutscenes, 45-frame popup and 30 fps play.
-Details and checks: "Forty-fourth build" below, "Forty-third build" below and `docs/SESSION_LOG.md`.
+open the `.cue` with RetroArch pcsx_rearmed. This build makes every main loop a smooth rounded track (a big
+corner radius or fillet, no sharp corners), with curved board cells, arrow, pads and tiles that follow the
+curve; the stage 1 white room-change flash is gone; and holding lay while running fast puts one domino on
+every 100-unit cell with no skips. It keeps the 44th build's corner game fixes, room-varied camera rails,
+single-shot 30-frame trick cutscenes, 45-frame popup and 30 fps play. Details and checks: "Forty-fifth build"
+below, "Forty-fourth build" below and `docs/SESSION_LOG.md`.
 
-## What this build is (base: 26 December 2026, fourth build: own stage art and trick cutscene chains; the current disc is the 44th build, see above)
+## What this build is (base: 26 December 2026, fourth build: own stage art and trick cutscene chains; the current disc is the 45th build, see above)
 
 A faithful rules build on the original's own engine assets: the NOTAREAL splash, then the original-style front
 end and the seven new sequel stages from `docs/MR_DOMINO_2_SEQUEL_PLAN.md` section 5: Stage 1 **QUICK MART**,
@@ -698,6 +697,17 @@ the title, the title music starts at 2.6 s, and the Quick Mart attract run plays
 99 % of frames nonzero after the stage load). The host test now checks the XA stream (`ds/tests/host/psx/psx_host.h`
 and `ds/tests/domino2_host_dump.c`: channel filter, stream loop on `CdlGetlocP`): 732 pass, 0 fail. Not seen: the
 RG DS Plus, sound by ear, loops on real hardware.
+
+Forty-fifth build (2 January 2027, smooth rounded loop tracks and no-skip domino laying): the owner said every
+original track is basically a circle, the path must be clear, turns must be smooth and seamless with no flash
+and no sudden new direction, and laying while running must put a domino on every tile with no skips.
+- **Rounded tracks (`tools/gen_routes.py`, `tools/make_track.py`, `stages/stage01..08.json`, `editor/model.js`, `src/tracks.h`):** replaced the rectilinear chamfer loops with smooth rounded loops (no `track_corner_t` chamfers on campaign loops or branches): stage 1 rounded rect [-2400,-1900,2400,1900] r=1640 start_x=0 L=14400; stage 2 rect [-2500,-1800,2500,1800] r=1183 start_x=-1100 L=15200; stage 3 rounded rect [-3000,-2000,3000,2000] r=500 start_x=-1000 L=19200; stage 4 rect [-2500,-2200,2500,2200] r=1183 start_x=-1000 L=16800; stage 5 rect [-4300,-1000,4300,1000] r=717 start_x=-2200 L=20000; stage 6 rect [-3400,-2300,3400,2300] r=1649 start_x=-1600 L=20000; stage 7 parts A/C rect [-1100,-800,1100,800] r=708 start_x=0 L=6400 and part B rect [-1200,-900,1200,900] r=717 start_x=0 L=7200; stage 8 rect [-1200,-900,1200,900] r=717 start_x=0 lane 240 L=7200 (stage 3 Diner Kitchen is the rounded rect [-3000,-2000,3000,2000] r=500 start_x=-1000 L=19200, replacing its old L-shaped waypoints; its scenery/props were regenerated for the new loop). Tricks, tiles, intruder and rule zones were scaled to the new loop lengths. The straight STOCKROOM DETOUR branch stays straight (4800), and SHELF CLIMB, SAND RAMP and FOOTBRIDGE now use 45-degree bevels with fillet 500 (3456 / 4512 / 4320 units; their tiles, tricks and height knots scaled). `make_track.py` and `editor/model.js` skip `poly_corners` for a branch with a fillet, and closed-loop `resample` now spaces samples evenly and picks n as the nearest multiple of 25 so n*32 is a multiple of 100 (cells tile the loop with no seam). `gen_routes.py --check` enforces rounded loops (rounded_rect with r>=200 or fillet>=100), loop length a multiple of 100, one full smooth turn (max 32-unit sample turn 0.25 rad) and tiles/tricks/intruder on the route.
+- **Board and objects (`src/main.c`):** `board_cell_r` now returns the curved track point itself (no world-grid snap; a legacy unfilleted chamfer loop still maps to its diagonal row). `draw_board_cell` draws the seam cell and tile as curved quads between the cell's s and lat edges (`board_quad`), with the printed detail in the cell's own frame; `draw_board`, the rule-zone checkers, pre-placed green dominoes, pads (state square, picture, prop face) and floor tiles all sit on the curved cell and take its heading; `draw_dir_arrow` points along the vector from the cell ahead to the next cell. Open branch boards draw their cells from `s=0` while `s<L` (no half-cell stop at `L-50`), add a curved end cap (`draw_board_span`) for the remainder up to the join, and draw branches before the main loop so the main loop's full 100-unit cell owns each fork/join cell. Removed `room_flash`/`room_q` and the stage 1 white room-change flash, plus the unused `snap_cell`/`LAY_FRAMES`/`lay_cool`.
+- **Laying (`src/main.c`):** holding lay now places one domino in every 100-unit cell, in the walker's lane column, with no 8-frame throttle (dedupe by last cell s/lat or x/z still prevents a double on one cell). At fast speed every cell entered gets a domino; host test 13h walks a clean Quick Mart stretch with UP + lay held and checks the laid row is exactly the consecutive cells passed, and pcsx_rearmed confirms the same.
+- **Tests:** host sections 13e/13f/13g rewritten for the rounded tracks (no chamfer tables, cells follow track_pos and are 100 units apart, heading turns a little per cell and <=9 degrees per 32-unit loop sample, branches <=12 degrees, Quick Mart old corner zone dynamic run with no sideways jump and no sudden heading snap, curved hint cells and lap bump, room boundary camera smoothness, branch end cells and board end coverage) and 13h added (no-skip fast laying); scenery counts updated to 128 x6 / 109 / 87, Quick Mart intruder 4800..6400 and rule/zone test positions use `cp->rs`. Editor test 4b rewritten for rounded tracks and nearest-point round-trips; default new stage loop is 16000 units. Host harness 744 pass 0 fail ALL OK; `node ds/tests/test_domino2.js` 750 pass 0 fail; `node ds/tests/test_domino2_editor.js` 141 pass 0 fail; `test_tasks.js` 36/0, `test_knowledge.js` 41/0, `test_docs.js` 86/0; `gen_routes.py`, `make_track.py`, `gen_camera.py`, `stage_data.py` and `make_editor_data.py --check` pass; cmake build exit 0.
+- **Seen in pcsx_rearmed (HLE BIOS), final disc:** Quick Mart normal run emulator frames 1500..3300 (`s=487..3832`, state ST_RUN) through the big rounded top-right turn; screenshots at frames 2400, 2700, 2900, 3000 and 3300; viewed frames 2400 and 3000 show the wood and blue/white checkerboard cells curving with the track, the gold arrow following the turn, no white flash at the room boundary and no sudden view change. Holding UP + laying (fast) from frame 1420: RAM samples at frames 1600, 1800, 2000, 2040 and 2080 show 9, 17, 25, 27 and 28 dominoes in cells 300, 400, ... 3000 (every step 100 units, 0 skipped cells, all in lane 0).
+- **New disc (45th build):** `mr_domino_2.bin` 388,806,768 B (165,309 sectors), md5 `02bcfee2d15ad8d7058b49ead2d59d5d`; `mr_domino_2.cue` 347 B, md5 `8c030221c7a85faecc17dbf69b1aba9b`; `mrdom2.exe` 976,896 B, md5 `f2e2c827f496012a21efe7c68ed8d7a6`; `mr_domino_2.zip` 337,497,205 B, md5 `a2566c48ebd8eed9cc125e81805d6dbe`, GoFile https://gofile.io/d/bdgAXcOd .
+- **NOT VERIFIED:** real PSX hardware and the RG DS Plus; stages 2-8 (including the new stage 3 rounded loop) and branches in the emulator (host harness, editor and generator checks only); audio by ear.
 
 Forty-fourth build (1 January 2027, the original's 45-degree diagonal corner turns at constant world speed): the
 owner said the corner turns were impossible sharp moves nothing like the original game, and asked to measure how

@@ -149,6 +149,7 @@ static unsigned short bot_pad(void) {
         for (int k = 0; k < cp->nbr; k++) {
             const br_t *b = &cp->br[k]; int open = 0;
             for (int g = b->gad0; g < b->gad0 + b->ngad; g++) if (!gad[g].armed && !gad[g].fired) open = 1;
+            if (!open && ndom > 0 && dom[0].state == 0 && dom[0].route == k + 1) open = 1;   /* the first line sits on this branch: go back to bump it */
             if (!open) continue;
             int ds = b->fork_s - ps; if (ds < 0) ds += cp->len;
             if (ds < 900) { tgt = b->side * lm; take = 1; }
@@ -164,7 +165,10 @@ static unsigned short bot_pad(void) {
                 int ds = sdiff_r(r, gad[g].s, ps); if (ds <= 0 && ds > PAD_ALONG) { lay = 1; tgt = gad[g].lat - RAIL_OFF; found = 1; }
             }
         }
-        if (!found && ndom > 0 && dom[0].state == 0) tgt = dom[0].lat - RAIL_OFF;   /* come round into the lane beside the first domino's rail */
+        if (!found && ndom > 0) {                  /* come round into the lane beside the first standing domino on this route (a branch may hold the very first line) */
+            int di;
+            for (di = 0; di < ndom; di++) if (dom[di].state == 0 && dom[di].route == r) { tgt = dom[di].lat - RAIL_OFF; break; }
+        }
     }
     if (!recover && !avoid && !take && r == 0) {     /* not this branch: keep the lane off its side at a fork */
         int lm = cp->lane > 120 ? cp->lane - 40 : cp->lane;
@@ -849,18 +853,87 @@ int main(int argc, char **argv) {
         }
     }
 
-    /* ---- 13b. alternate routes: library detour, toy store shelf climb, boardwalk sand ramp, station footbridge ---- */
+    /* ---- 13b. alternate routes: library detour, toy store shelf climb, arcade corner cut and raised loop,
+     * boardwalk sand ramp, station footbridge.  Every branch leaves and rejoins on the main tangent, the way
+     * the original's fork nodes split and merge, and the optional switches sit on the side routes. ---- */
     {
         int f;
-        const part_t *p1 = &STAGES[0].parts[0], *p2 = &STAGES[1].parts[0], *p5 = &STAGES[4].parts[0], *p6 = &STAGES[5].parts[0];
-        chk(p1->nbr == 1 && p2->nbr == 1 && p5->nbr == 1 && p6->nbr == 1 && STAGES[2].parts[0].nbr == 0
-            && STAGES[3].parts[0].nbr == 0 && STAGES[6].parts[0].nbr == 0 && STAGES[6].parts[1].nbr == 0
-            && STAGES[6].parts[2].nbr == 0 && STAGES[7].parts[0].nbr == 0,
-            "only the four planned detours remain (library stockroom, toy store shelf climb, boardwalk sand ramp, station footbridge); every other part is one clean ring with no side branches");
+        const part_t *p1 = &STAGES[0].parts[0], *p2 = &STAGES[1].parts[0], *p4 = &STAGES[3].parts[0];
+        const part_t *p5 = &STAGES[4].parts[0], *p6 = &STAGES[5].parts[0];
+        chk(p1->nbr == 1 && p2->nbr == 1 && p4->nbr == 2 && p5->nbr == 1 && p6->nbr == 1 && STAGES[2].parts[0].nbr == 0
+            && STAGES[6].parts[0].nbr == 0 && STAGES[6].parts[1].nbr == 0 && STAGES[6].parts[2].nbr == 0 && STAGES[7].parts[0].nbr == 0,
+            "the original-stage fork shape is kept: library, toy store, boardwalk and station each have one alternate route, the arcade has two, and the diner, factory and battlefield stay single rings");
         chk(p1->br[0].len > 1000 && p1->br[0].ntile == 1 && p1->br[0].ngad == 0 && p2->br[0].ngad == 1 && p2->br[0].ntile == 1
-            && p2->br[0].len > 1000 && p5->br[0].len > 1000 && p5->br[0].ngad == 0 && p5->br[0].ntile == 0
-            && p6->br[0].len > 1000 && p6->br[0].ngad == 0 && p6->br[0].ntile == 0,
-            "each kept branch has its own track, fork/join and the planned switches or hint tile");
+            && p2->br[0].len > 1000 && p4->br[0].len > 1000 && p4->br[0].ngad == 1 && p4->br[0].ntile == 0 && p4->br[0].side == 1
+            && p4->br[1].len > 3000 && p4->br[1].ngad == 1 && p4->br[1].ntile == 0 && p4->br[1].side == -1
+            && p5->br[0].len > 1000 && p5->br[0].ngad == 2 && p5->br[0].ntile == 0 && p5->br[0].side == -1
+            && p6->br[0].len > 1000 && p6->br[0].ngad == 2 && p6->br[0].ntile == 0,
+            "each branch has its own track, fork/join, steering side and switches: arcade corner cut, arcade raised loop, boardwalk ramp and station footbridge");
+        chk(p4->gad[p4->br[0].gad0].route == 1 && !p4->gad[p4->br[0].gad0].required && strcmp(p4->gad[p4->br[0].gad0].name, "CHANGE MACHINE") == 0
+            && p4->gad[p4->br[1].gad0].route == 2 && !p4->gad[p4->br[1].gad0].required && strcmp(p4->gad[p4->br[1].gad0].name, "JOYSTICK") == 0
+            && p5->ngad == 9 && p5->need == 7 && p5->gad[p5->br[0].gad0].route == 1 && !p5->gad[p5->br[0].gad0].required
+            && p5->gad[p5->br[0].gad0 + 1].route == 1 && !p5->gad[p5->br[0].gad0 + 1].required
+            && p6->ngad == 10 && p6->need == 8 && p6->gad[p6->br[0].gad0].route == 1 && !p6->gad[p6->br[0].gad0].required
+            && p6->gad[p6->br[0].gad0 + 1].route == 1 && !p6->gad[p6->br[0].gad0 + 1].required,
+            "the optional switches sit on the forks like the original's bonus routes: arcade corner cut (CHANGE MACHINE) and raised loop (JOYSTICK), boardwalk ramp (HOT DOG STAND, LIFEGUARD CHAIR), station footbridge (PORTER BELL, STEAM VENT); every required switch stays on the main ring");
+        chk(p4->br[1].ty && p4->br[1].ty[p4->br[1].ns / 2] > 300 && p4->br[1].ty[0] == 0 && p4->br[1].ty[p4->br[1].ns - 1] == 0
+            && p4->br[0].ty && p4->br[0].ty[p4->br[0].ns / 2] == 0
+            && p5->br[0].ty && p5->br[0].ty[p5->br[0].ns / 2] > 200 && p5->br[0].ty[0] == 0 && p5->br[0].ty[p5->br[0].ns - 1] == 0
+            && p6->br[0].ty && p6->br[0].ty[p6->br[0].ns / 2] > 200 && p6->br[0].ty[0] == 0 && p6->br[0].ty[p6->br[0].ns - 1] == 0,
+            "the arcade high-score loop is a raised deck at 420 (the original's raised park deck), the corner cut stays flat, and the boardwalk ramp and station footbridge climb and return to floor level");
+        /* every fork and join is tangent to the main loop and every branch sample turns gently, like the original's
+         * same-point lane forks: a branch never snaps Dom's heading at the fork or at the join */
+        {
+            int s, p, k, nbr = 0, bad = 0, sharp = 0, angbad = 0, sidebad = 0;
+            for (s = 0; s < NSTAGE; s++) {
+                const stage_t *sg = &STAGES[s];
+                for (p = 0; p < sg->nparts; p++) {
+                    const part_t *pt = &sg->parts[p]; int mns = pt->ns;
+                    for (k = 0; k < pt->nbr; k++) {
+                        const br_t *b = &pt->br[k]; int fi = b->fork_s / TRACK_STEP, ji = b->join_s / TRACK_STEP, i, da;
+                        nbr++;
+                        if (fi < 0 || fi >= mns || ji < 0 || ji >= mns) { bad++; continue; }
+                        if (b->tx[0] != pt->tx[fi] || b->tz[0] != pt->tz[fi]
+                            || b->tx[b->ns - 1] != pt->tx[ji] || b->tz[b->ns - 1] != pt->tz[ji]) bad++;
+                        {
+                            int ma = ang_to(pt->tx[(fi + 1) % mns] - pt->tx[(fi - 1 + mns) % mns], pt->tz[(fi + 1) % mns] - pt->tz[(fi - 1 + mns) % mns]);
+                            int ba = ang_to(b->tx[1] - b->tx[0], b->tz[1] - b->tz[0]);
+                            da = ((ma - ba + 2048) & 4095) - 2048; if (da < 0) da = -da; if (da > 96) bad++;
+                        }
+                        {
+                            int ma = ang_to(pt->tx[(ji + 1) % mns] - pt->tx[(ji - 1 + mns) % mns], pt->tz[(ji + 1) % mns] - pt->tz[(ji - 1 + mns) % mns]);
+                            int ba = ang_to(b->tx[b->ns - 1] - b->tx[b->ns - 2], b->tz[b->ns - 1] - b->tz[b->ns - 2]);
+                            da = ((ma - ba + 2048) & 4095) - 2048; if (da < 0) da = -da; if (da > 96) bad++;
+                        }
+                        for (i = 1; i < b->ns; i++) {
+                            da = ((b->ta[i] - b->ta[i - 1] + 2048) & 4095) - 2048; if (da < 0) da = -da;
+                            if (da > 180) sharp++;      /* one 32-unit sample never turns more than about 16 degrees */
+                            if (b->ty && b->ty[i] - b->ty[i - 1] > 80) angbad++;   /* the branch floor has no vertical step */
+                        }
+                        {   /* the branch midpoint must lie on the side its steering field tells the player to take */
+                            int bi = b->ns / 2, mi = 0, q;
+                            long long md = (1LL << 60), lat;
+                            for (q = 0; q < mns; q++) {
+                                long long dx = b->tx[bi] - pt->tx[q], dz = b->tz[bi] - pt->tz[q];
+                                long long d2 = dx * dx + dz * dz;
+                                if (d2 < md) { md = d2; mi = q; }
+                            }
+                            {
+                                int ma = ang_to(pt->tx[(mi + 1) % mns] - pt->tx[(mi + mns - 1) % mns],
+                                                pt->tz[(mi + 1) % mns] - pt->tz[(mi + mns - 1) % mns]);
+                                lat = ((long long)(b->tx[bi] - pt->tx[mi]) * SIN(ma)
+                                     - (long long)(b->tz[bi] - pt->tz[mi]) * COS(ma)) / 4096;
+                            }
+                            if ((lat > 50 && b->side < 0) || (lat < -50 && b->side > 0) || (lat > -50 && lat < 50)) sidebad++;
+                        }
+                    }
+                }
+            }
+            chk(nbr == 6, "six alternate routes are checked (library, toy store, two arcade, boardwalk, station)");
+            chk(bad == 0, "every branch starts and ends on the exact main-loop sample and leaves and rejoins on the main heading (within 8 degrees), the way the original's fork nodes split and merge");
+            chk(sharp == 0 && angbad == 0, "every branch sample turns gently (under 16 degrees per 32 units) and every branch climb is a smooth ramp with no vertical step");
+            chk(sidebad == 0, "every branch lies on the side its steering field tells the player to take from the main loop");
+        }
         /* library detour: steering away keeps the main ring, steering to its side takes the branch */
         load_stage(0); reset_level(); state = ST_RUN; timer = 0;
         { const br_t *b = &p1->br[0]; int start = b->fork_s > 800 ? b->fork_s - 800 : 0;
@@ -1041,7 +1114,7 @@ int main(int argc, char **argv) {
                             int dx = x1 - x0, dz = z1 - z0, d2 = dx * dx + dz * dz;
                             if (d2 < 90 * 90 || d2 > 110 * 110) stepbad++;     /* one 100-unit cell step */
                             int da = ((a1 - a0 + 2048) & 4095) - 2048; if (da < 0) da = -da;
-                            if (da > 300) sharp++;                            /* no 45/90-degree cell snap (45 deg = 512) */
+                            if (da > 384) sharp++;                            /* no 45/90-degree cell snap: a cell turns at most 34 degrees (45 deg = 512) */
                             if (da > 4) turns++;
                         } else {
                             int dx = x1 - x0, dz = z1 - z0; if (dx * dx + dz * dz > 110 * 110) stepbad++;
@@ -2082,6 +2155,43 @@ int main(int argc, char **argv) {
             chk(ok, "on every stretch of the loop the rail keeps its bounds and frames Dom head to feet fully on screen");
             chk(mins <= -80 && maxs >= 150 && minfx <= 115 && maxfx >= 185,
                 "the rail sweeps the room views: lower-left wood and chessboard, centre rug and upper-right green board");
+        }
+        {   /* branch camera continuity: branch-local s maps onto the main rail from fork_s to join_s, so the
+             * view at the fork and at the join is identical to the main loop and moves gently along the branch */
+            int save_stage = stage, save_part = part; const part_t *save_cp = cp;
+            int ss, pp, kk, nbr = 0, cbad = 0, csmooth = 0;
+            for (ss = 0; ss < NSTAGE; ss++) {
+                const stage_t *sg = &STAGES[ss];
+                for (pp = 0; pp < sg->nparts; pp++) {
+                    part = pp; cp = &sg->parts[pp];
+                    for (kk = 0; kk < cp->nbr; kk++) {
+                        const br_t *b = &cp->br[kk]; int s0, have = 0, pb = 0, ph = 0, ppitch = 0, py = 0, psd = 0;
+                        int bm, hm, pm, ym, sm, bb, hb, pb2, yb, sb2;
+                        nbr++;
+                        if (cam_s_r(kk + 1, 0) != b->fork_s || cam_s_r(kk + 1, b->len) != b->join_s) cbad++;
+                        rail_cam(b->fork_s, &bm, &hm, &pm, &ym, &sm);
+                        rail_cam(cam_s_r(kk + 1, 0), &bb, &hb, &pb2, &yb, &sb2);
+                        if (bb != bm || hb != hm || pb2 != pm || yb != ym || sb2 != sm) cbad++;
+                        rail_cam(b->join_s, &bm, &hm, &pm, &ym, &sm);
+                        rail_cam(cam_s_r(kk + 1, b->len), &bb, &hb, &pb2, &yb, &sb2);
+                        if (bb != bm || hb != hm || pb2 != pm || yb != ym || sb2 != sm) cbad++;
+                        for (s0 = 0; s0 <= b->len; s0 += 32) {
+                            int b0, h0, p0, y0, sd0, db, dh, dp, dy, dsd;
+                            rail_cam(cam_s_r(kk + 1, s0), &b0, &h0, &p0, &y0, &sd0);
+                            if (have) {
+                                db = b0 - pb; if (db < 0) db = -db; dh = h0 - ph; if (dh < 0) dh = -dh;
+                                dp = p0 - ppitch; if (dp < 0) dp = -dp; dy = y0 - py; if (dy < 0) dy = -dy;
+                                dsd = sd0 - psd; if (dsd < 0) dsd = -dsd;
+                                if (db > 40 || dh > 40 || dp > 6 || dy > 10 || dsd > 60) csmooth++;
+                            }
+                            pb = b0; ph = h0; ppitch = p0; py = y0; psd = sd0; have = 1;
+                        }
+                    }
+                }
+            }
+            stage = save_stage; part = save_part; cp = save_cp;
+            chk(nbr == 6 && cbad == 0 && csmooth == 0,
+                "camera rail continuity through every branch fork and join: the branch view matches the main loop at both ends and moves smoothly along the branch (no camera pop)");
         }
         state = ST_RUN; timer = 0; step(0, 2);
         {   /* the player is framed at the start as in the original: lower left, about 50 px tall, feet near y=184 */

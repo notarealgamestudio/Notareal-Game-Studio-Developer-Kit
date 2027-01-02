@@ -121,11 +121,26 @@ for (const near of [{ s: 4000, lat: 80, track: M.mainTrack(st.parts[0]), name: '
         ok(Math.abs(h.s - s) <= 8 && Math.abs(h.lat - lat) <= 2, 'editor nearest point recovers s/lat on the rounded corner (' + s + ',' + lat + ')');
     }
     {
-        const br = M.branchTrack(M.parts(stages[0])[0], M.parts(stages[0])[0].branches[0]);
-        eq(br.len, 4800, 'the Quick Mart straight stockroom branch is 4800 units');
-        eq(br.corners.length, 0, 'the straight branch has no corner table');
+        const part0 = M.parts(stages[0])[0], tr0 = M.tracksForPart(part0), br = tr0.branches[0];
+        eq(br.len, 5216, 'the Quick Mart stockroom branch is 5216 units with its tangent fork and join ramps');
+        eq(br.corners.length, 0, 'the stockroom branch has no corner table (smooth ramps only)');
         const pb = M.pointAt(br, 700, -40), hb = M.nearestOnTrack(br, pb[0], pb[1]);
-        ok(Math.abs(hb.s - 700) <= 64 && Math.abs(hb.lat + 40) <= 2, 'editor nearest point recovers s/lat on the straight branch');
+        ok(Math.abs(hb.s - 700) <= 64 && Math.abs(hb.lat + 40) <= 2, 'editor nearest point recovers s/lat on the curved stockroom branch');
+        /* every campaign branch and editor-made branch leaves and rejoins on the main tangent */
+        let tang = true;
+        for (const stage of stages) for (const p of M.parts(stage)) {
+            const tr = M.tracksForPart(p), m = tr.main;
+            (p.branches || []).forEach((b, k) => {
+                const bb = tr.branches[k], n = m.pts.length, fi = bb.fork_s / M.STEP, ji = bb.join_s / M.STEP;
+                const ma0 = m.pts[(fi + 1) % n][0] - m.pts[(fi - 1 + n) % n][0], mz0 = m.pts[(fi + 1) % n][1] - m.pts[(fi - 1 + n) % n][1];
+                const ba0 = bb.pts[1][0] - bb.pts[0][0], bz0 = bb.pts[1][1] - bb.pts[0][1];
+                const ma1 = m.pts[(ji + 1) % n][0] - m.pts[(ji - 1 + n) % n][0], mz1 = m.pts[(ji + 1) % n][1] - m.pts[(ji - 1 + n) % n][1];
+                const ba1 = bb.pts[bb.pts.length - 1][0] - bb.pts[bb.pts.length - 2][0], bz1 = bb.pts[bb.pts.length - 1][1] - bb.pts[bb.pts.length - 2][1];
+                const ang = (ax, az, bx, bz) => Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz));
+                if (ang(ma0, mz0, ba0, bz0) > 0.14 || ang(ma1, mz1, ba1, bz1) > 0.14) tang = false;
+            });
+        }
+        ok(tang, 'every campaign branch leaves the fork and meets the join on the main tangent (within 8 degrees), like the original fork nodes');
     }
 }
 

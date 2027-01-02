@@ -10,8 +10,9 @@ in shots/orig_events/):
   * the loop length is a multiple of 100 (and of 32), so the engine's 100-unit board cells (s = 0, 100, ...)
     tile the whole loop with no seam: the board cells follow the curve and each cell is one clear square,
   * the part's own tricks, tiles, intruder and branches are kept (with their values, cutscene moves, icons and
-    positions scaled to the new loop lengths); the straight stockroom branch stays straight and the three bent
-    branches use 45-degree bevels with a 500-unit fillet, so their own board cells turn cleanly too,
+    positions scaled to the new loop lengths); each branch leaves and rejoins on the main tangent through
+    cubic fork/join ramps and rounds its interior corners with a 500-unit fillet, like the original's fork
+    nodes, so its board cells turn cleanly too,
   * every trick, tile and the intruder stay inside the loop's length; no chamfer tables are emitted.
 
 Run from the project dir:
@@ -72,10 +73,12 @@ ROUND_LOOPS = {
 # branches use 45-degree bevels and a 500-unit fillet so the inner lane (and its board cells, lat up to 300)
 # still turns cleanly around the corner with no pinched or crossed cells.
 BRANCH_WAYS = {
-    "STOCKROOM DETOUR": {"points": [[2400, 0], [900, 0], [0, 0], [-900, 0], [-2400, 0]], "fillet": 0},
-    "SHELF CLIMB": {"points": [[1100, -1800], [1100, -1300], [700, -900], [-700, -900], [-1100, -1300], [-1100, -1800]], "fillet": 500},
-    "SAND RAMP": {"points": [[-1700, 1000], [-1700, 1450], [-1350, 1800], [1350, 1800], [1700, 1450], [1700, 1000]], "fillet": 500},
-    "FOOTBRIDGE": {"points": [[1600, -2300], [1600, -1850], [1250, -1500], [-1250, -1500], [-1600, -1850], [-1600, -2300]], "fillet": 500},
+    "STOCKROOM DETOUR": {"points": [[2400, 0], [900, 0], [0, 0], [-900, 0], [-2400, 0]], "fillet": 500},
+    "SHELF CLIMB": {"points": [[1100, -1800], [600, -1300], [200, -900], [-200, -900], [-600, -1300], [-1100, -1800]], "fillet": 500},
+    "PRIZE CORNER CUT": {"points": [[2500, 400], [2050, -50], [1150, -950], [1150, -1350], [550, -1950], [0, -2200]], "fillet": 500},
+    "HIGH SCORE LOOP": {"points": [[500, 2200], [900, 2600], [1300, 3000], [2500, 3000], [3300, 2200], [3300, -2200], [2500, -3000], [1300, -3000], [900, -2600], [500, -2200]], "fillet": 500},
+    "SAND RAMP": {"points": [[-1700, 1000], [-1250, 1450], [-900, 1800], [900, 1800], [1250, 1450], [1700, 1000]], "fillet": 500},
+    "FOOTBRIDGE": {"points": [[1600, -2300], [1150, -1850], [800, -1500], [-800, -1500], [-1150, -1850], [-1600, -2300]], "fillet": 500},
 }
 # Extra optional side branches: (name, side (+1 left / -1 right), fork fraction, join fraction).
 NEW_BRANCHES = {
@@ -270,21 +273,40 @@ def _bends(pts):
 
 def build_part(path, sid, pi, base, doc_part):
     """Smooth loop for one part: a rounded track (big corner radius or fillet) on the 100-unit cell grid.
-    Tricks, tiles, intruder and the original branches stay as they are in the stage JSON; the branches take
-    their ways and fillet from BRANCH_WAYS."""
+    Tricks, tiles, intruder and the branches stay as they are in the stage JSON; each branch takes its
+    tangent fork/join waypoints and fillet from BRANCH_WAYS, and its height knots and marker positions are
+    scaled to the new branch length so a branch always starts and ends on the main floor (y = 0)."""
     loop = json.loads(json.dumps(ROUND_LOOPS[(sid, pi)]))
-    keep = {b["name"] for b in base.get("branches", [])}
+    tmp = _tmp_part(loop)
+    new_pts, _ = mt.build(path, tmp)
     branches = []
     for b in doc_part.get("branches", []):
-        if b.get("name") not in keep:
-            continue
         nb = dict(b)
+        old_len = None
+        try:
+            old_len = mt.build_branch(new_pts, b, b.get("name", "branch"))["len"]
+        except ValueError:
+            pass
         if b.get("name") in BRANCH_WAYS:
             nb["points"] = [list(q) for q in BRANCH_WAYS[b["name"]]["points"]]
             nb["fillet"] = BRANCH_WAYS[b["name"]]["fillet"]
+        if old_len:
+            new_len = mt.build_branch(new_pts, nb, nb.get("name", "branch"))["len"]
+            if new_len != old_len:
+                scale = new_len / float(old_len)
+                h = nb.get("heights", {})
+                if h.get("mode") == "knots":
+                    nb["heights"] = dict(h, knots=[[max(0, min(new_len, int(round(s * scale)))), y] for s, y in h["knots"]])
+                for field in ("tricks", "tiles"):
+                    scaled = []
+                    for t in nb.get(field, []):
+                        nt = dict(t); nt["s"] = max(0, min(new_len - 1, int(round(t["s"] * scale))))
+                        if "to_s" in t:
+                            nt["to_s"] = max(0, min(new_len - 1, int(round(t["to_s"] * scale))))
+                        scaled.append(nt)
+                    if field in nb:
+                        nb[field] = scaled
         branches.append(nb)
-    tmp = _tmp_part(loop)
-    new_pts, _ = mt.build(path, tmp)
     return {"loop": loop, "branches": branches}, {"len": len(new_pts) * STEP, "branches": len(branches)}
 
 

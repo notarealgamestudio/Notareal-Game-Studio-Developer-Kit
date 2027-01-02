@@ -129,11 +129,11 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1764,
+    "x": 1923,
     "y": 0,
-    "z": -543,
-    "model": 4,
-    "angle": 287,
+    "z": 240,
+    "model": 19,
+    "angle": 270,
     "variant": 0
    },
    {
@@ -273,19 +273,19 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -1878,
+    "x": -1859,
     "y": 0,
-    "z": -586,
+    "z": -662,
     "model": 6,
     "angle": 75,
     "variant": 0
    },
    {
-    "x": -1815,
+    "x": -1750,
     "y": 0,
-    "z": 428,
-    "model": 19,
-    "angle": 90,
+    "z": 436,
+    "model": 20,
+    "angle": 101,
     "variant": 0
    },
    {
@@ -601,55 +601,39 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1723,
+    "x": 1673,
     "y": 0,
-    "z": 507,
-    "model": 20,
-    "angle": 359,
-    "variant": 0
-   },
-   {
-    "x": 1531,
-    "y": 0,
-    "z": 437,
-    "model": 5,
-    "angle": 359,
-    "variant": 0
-   },
-   {
-    "x": 1339,
-    "y": 0,
-    "z": 507,
+    "z": 359,
     "model": 9,
-    "angle": 359,
+    "angle": 16,
     "variant": 0
    },
    {
-    "x": 1147,
+    "x": 1457,
     "y": 0,
-    "z": 437,
+    "z": 348,
     "model": 7,
-    "angle": 359,
+    "angle": 14,
     "variant": 0
    },
    {
-    "x": 955,
+    "x": 1255,
     "y": 0,
-    "z": 506,
+    "z": 469,
     "model": 20,
-    "angle": 359,
+    "angle": 11,
     "variant": 0
    },
    {
-    "x": 768,
+    "x": 998,
     "y": 0,
-    "z": 438,
+    "z": 434,
     "model": 5,
-    "angle": 0,
+    "angle": 3,
     "variant": 0
    },
    {
-    "x": 576,
+    "x": 782,
     "y": 0,
     "z": 510,
     "model": 9,
@@ -657,7 +641,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 384,
+    "x": 590,
     "y": 0,
     "z": 442,
     "model": 7,
@@ -665,7 +649,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 192,
+    "x": 398,
     "y": 0,
     "z": 514,
     "model": 20,
@@ -673,7 +657,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 0,
+    "x": 207,
     "y": 0,
     "z": 446,
     "model": 5,
@@ -681,7 +665,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -192,
+    "x": 15,
     "y": 0,
     "z": 518,
     "model": 9,
@@ -689,7 +673,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -384,
+    "x": -176,
     "y": 0,
     "z": 450,
     "model": 7,
@@ -697,7 +681,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -576,
+    "x": -368,
     "y": 0,
     "z": 522,
     "model": 20,
@@ -705,7 +689,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -768,
+    "x": -560,
     "y": 0,
     "z": 454,
     "model": 5,
@@ -713,43 +697,51 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -966,
+    "x": -751,
     "y": 0,
     "z": 525,
     "model": 9,
-    "angle": 359,
+    "angle": 0,
     "variant": 0
    },
    {
-    "x": -1157,
+    "x": -970,
     "y": 0,
     "z": 455,
     "model": 7,
-    "angle": 359,
+    "angle": 357,
     "variant": 0
    },
    {
-    "x": -1350,
+    "x": -1235,
     "y": 0,
-    "z": 525,
+    "z": 495,
     "model": 20,
-    "angle": 359,
+    "angle": 349,
     "variant": 0
    },
    {
-    "x": -1541,
+    "x": -1441,
     "y": 0,
-    "z": 455,
+    "z": 377,
     "model": 5,
-    "angle": 359,
+    "angle": 345,
     "variant": 0
    },
    {
-    "x": -1734,
+    "x": -1823,
     "y": 0,
-    "z": 524,
-    "model": 9,
-    "angle": 359,
+    "z": 267,
+    "model": 7,
+    "angle": 343,
+    "variant": 0
+   },
+   {
+    "x": -1970,
+    "y": 0,
+    "z": 189,
+    "model": 5,
+    "angle": 353,
     "variant": 0
    },
    {
@@ -1071,6 +1063,14 @@ window.DOMINO_EDITOR_STAGES = [
     "model": 7,
     "angle": 75,
     "variant": 0
+   },
+   {
+    "x": 2700,
+    "y": 0,
+    "z": 300,
+    "model": 8,
+    "angle": 89,
+    "variant": 0
    }
   ],
   "supply": 88,
@@ -1346,7 +1346,7 @@ window.DOMINO_EDITOR_STAGES = [
       0
      ]
     ],
-    "fillet": 0,
+    "fillet": 500,
     "heights": {
      "mode": "const",
      "y": 0
@@ -1660,19 +1660,27 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 541,
+    "x": 1425,
     "y": 0,
-    "z": -1356,
-    "model": 4,
+    "z": -1265,
+    "model": 3,
+    "angle": 352,
+    "variant": 0
+   },
+   {
+    "x": 1180,
+    "y": 0,
+    "z": -1238,
+    "model": 9,
     "angle": 0,
     "variant": 0
    },
    {
-    "x": 222,
+    "x": -1346,
     "y": 0,
-    "z": -1320,
-    "model": 5,
-    "angle": 0,
+    "z": -1329,
+    "model": 9,
+    "angle": 4,
     "variant": 0
    },
    {
@@ -2068,91 +2076,75 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1463,
+    "x": 1221,
     "y": 0,
-    "z": -939,
-    "model": 7,
-    "angle": 55,
+    "z": -1368,
+    "model": 6,
+    "angle": 57,
     "variant": 0
    },
    {
-    "x": 1196,
+    "x": 886,
     "y": 0,
-    "z": -756,
+    "z": -946,
     "model": 4,
     "angle": 45,
     "variant": 0
    },
    {
-    "x": 895,
+    "x": 770,
     "y": 0,
-    "z": -470,
+    "z": -744,
     "model": 6,
-    "angle": 23,
+    "angle": 45,
     "variant": 0
    },
    {
-    "x": 481,
+    "x": 445,
     "y": 0,
-    "z": -466,
+    "z": -578,
     "model": 7,
-    "angle": 0,
+    "angle": 28,
     "variant": 0
    },
    {
-    "x": 258,
+    "x": 30,
     "y": 0,
-    "z": -405,
+    "z": -406,
     "model": 4,
-    "angle": 0,
+    "angle": 1,
     "variant": 0
    },
    {
-    "x": 34,
+    "x": -431,
     "y": 0,
-    "z": -345,
+    "z": -435,
     "model": 6,
-    "angle": 0,
+    "angle": 335,
     "variant": 0
    },
    {
-    "x": -189,
+    "x": -707,
     "y": 0,
-    "z": -424,
+    "z": -734,
     "model": 7,
-    "angle": 0,
+    "angle": 315,
     "variant": 0
    },
    {
-    "x": -412,
+    "x": -909,
     "y": 0,
-    "z": -364,
+    "z": -850,
     "model": 4,
-    "angle": 0,
+    "angle": 315,
     "variant": 0
    },
    {
-    "x": -771,
+    "x": -1059,
     "y": 0,
-    "z": -485,
+    "z": -1143,
     "model": 6,
-    "angle": 342,
-    "variant": 0
-   },
-   {
-    "x": -1179,
-    "y": 0,
-    "z": -649,
-    "model": 7,
-    "angle": 317,
-    "variant": 0
-   },
-   {
-    "x": -1331,
-    "y": 0,
-    "z": -921,
-    "model": 4,
-    "angle": 308,
+    "angle": 304,
     "variant": 0
    },
    {
@@ -2304,6 +2296,14 @@ window.DOMINO_EDITOR_STAGES = [
     "y": 0,
     "z": -1500,
     "model": 4,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 500,
+    "y": 0,
+    "z": -1500,
+    "model": 6,
     "angle": 0,
     "variant": 0
    },
@@ -2765,19 +2765,19 @@ window.DOMINO_EDITOR_STAGES = [
       -1800
      ],
      [
-      1100,
+      600,
       -1300
      ],
      [
-      700,
+      200,
       -900
      ],
      [
-      -700,
+      -200,
       -900
      ],
      [
-      -1100,
+      -600,
       -1300
      ],
      [
@@ -2794,19 +2794,19 @@ window.DOMINO_EDITOR_STAGES = [
        0
       ],
       [
-       778,
+       640,
        300
       ],
       [
-       1631,
+       1342,
        600
       ],
       [
-       2485,
+       2045,
        300
       ],
       [
-       3263,
+       2685,
        0
       ]
      ]
@@ -2814,7 +2814,7 @@ window.DOMINO_EDITOR_STAGES = [
     "tricks": [
      {
       "name": "SPINNING TOP",
-      "s": 1647,
+      "s": 1355,
       "lat": 0,
       "prop": 17,
       "refund": 18,
@@ -2835,7 +2835,7 @@ window.DOMINO_EDITOR_STAGES = [
     ],
     "tiles": [
      {
-      "s": 824,
+      "s": 678,
       "lat": 0,
       "kind": "hint"
      }
@@ -4645,30 +4645,6 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 2054,
-    "y": 0,
-    "z": 209,
-    "model": 3,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 2022,
-    "y": 0,
-    "z": -110,
-    "model": 4,
-    "angle": 270,
-    "variant": 0
-   },
-   {
-    "x": 1990,
-    "y": 0,
-    "z": -429,
-    "model": 6,
-    "angle": 270,
-    "variant": 0
-   },
-   {
     "x": 1957,
     "y": 0,
     "z": -749,
@@ -4714,38 +4690,6 @@ window.DOMINO_EDITOR_STAGES = [
     "z": -1599,
     "model": 4,
     "angle": 335,
-    "variant": 0
-   },
-   {
-    "x": 1433,
-    "y": 0,
-    "z": -1622,
-    "model": 6,
-    "angle": 351,
-    "variant": 0
-   },
-   {
-    "x": 1208,
-    "y": 0,
-    "z": -1601,
-    "model": 8,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 569,
-    "y": 0,
-    "z": -1707,
-    "model": 5,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 249,
-    "y": 0,
-    "z": -1674,
-    "model": 2,
-    "angle": 0,
     "variant": 0
    },
    {
@@ -4949,30 +4893,6 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 565,
-    "y": 0,
-    "z": 2698,
-    "model": 6,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 980,
-    "y": 0,
-    "z": 2691,
-    "model": 2,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 1434,
-    "y": 0,
-    "z": 2679,
-    "model": 3,
-    "angle": 5,
-    "variant": 0
-   },
-   {
     "x": 1996,
     "y": 0,
     "z": 2531,
@@ -4997,62 +4917,6 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 2946,
-    "y": 0,
-    "z": 1175,
-    "model": 3,
-    "angle": 85,
-    "variant": 0
-   },
-   {
-    "x": 2947,
-    "y": 0,
-    "z": 721,
-    "model": 4,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 2939,
-    "y": 0,
-    "z": 305,
-    "model": 6,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 2932,
-    "y": 0,
-    "z": -110,
-    "model": 2,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 3064,
-    "y": 0,
-    "z": -525,
-    "model": 3,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 3057,
-    "y": 0,
-    "z": -940,
-    "model": 4,
-    "angle": 90,
-    "variant": 0
-   },
-   {
-    "x": 2977,
-    "y": 0,
-    "z": -1513,
-    "model": 6,
-    "angle": 107,
-    "variant": 0
-   },
-   {
     "x": 2699,
     "y": 0,
     "z": -2049,
@@ -5066,30 +4930,6 @@ window.DOMINO_EDITOR_STAGES = [
     "z": -2455,
     "model": 3,
     "angle": 147,
-    "variant": 0
-   },
-   {
-    "x": 1702,
-    "y": 0,
-    "z": -2683,
-    "model": 4,
-    "angle": 168,
-    "variant": 0
-   },
-   {
-    "x": 1176,
-    "y": 0,
-    "z": -2720,
-    "model": 6,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": 760,
-    "y": 0,
-    "z": -2712,
-    "model": 2,
-    "angle": 180,
     "variant": 0
    },
    {
@@ -5242,6 +5082,86 @@ window.DOMINO_EDITOR_STAGES = [
     "z": 2711,
     "model": 6,
     "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 1650,
+    "y": 0,
+    "z": 206,
+    "model": 8,
+    "angle": 315,
+    "variant": 0
+   },
+   {
+    "x": 1449,
+    "y": 0,
+    "z": 91,
+    "model": 2,
+    "angle": 315,
+    "variant": 0
+   },
+   {
+    "x": 1346,
+    "y": 0,
+    "z": -124,
+    "model": 5,
+    "angle": 315,
+    "variant": 0
+   },
+   {
+    "x": 1145,
+    "y": 0,
+    "z": -240,
+    "model": 3,
+    "angle": 315,
+    "variant": 0
+   },
+   {
+    "x": 943,
+    "y": 0,
+    "z": -356,
+    "model": 8,
+    "angle": 315,
+    "variant": 0
+   },
+   {
+    "x": 760,
+    "y": 0,
+    "z": -719,
+    "model": 2,
+    "angle": 295,
+    "variant": 0
+   },
+   {
+    "x": 602,
+    "y": 0,
+    "z": -1139,
+    "model": 5,
+    "angle": 270,
+    "variant": 0
+   },
+   {
+    "x": 489,
+    "y": 0,
+    "z": -1375,
+    "model": 2,
+    "angle": 315,
+    "variant": 0
+   },
+   {
+    "x": 288,
+    "y": 0,
+    "z": -1491,
+    "model": 5,
+    "angle": 315,
+    "variant": 0
+   },
+   {
+    "x": 205,
+    "y": 0,
+    "z": -1684,
+    "model": 3,
+    "angle": 319,
     "variant": 0
    },
    {
@@ -5555,6 +5475,86 @@ window.DOMINO_EDITOR_STAGES = [
     "model": 6,
     "angle": 0,
     "variant": 0
+   },
+   {
+    "x": -200,
+    "y": 0,
+    "z": 2500,
+    "model": 6,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 200,
+    "y": 0,
+    "z": 2500,
+    "model": 6,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 600,
+    "y": 0,
+    "z": 2500,
+    "model": 6,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 1000,
+    "y": 0,
+    "z": 2500,
+    "model": 6,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 1500,
+    "y": 0,
+    "z": 2500,
+    "model": 6,
+    "angle": 8,
+    "variant": 0
+   },
+   {
+    "x": 2000,
+    "y": 0,
+    "z": 2300,
+    "model": 6,
+    "angle": 28,
+    "variant": 0
+   },
+   {
+    "x": 2400,
+    "y": 0,
+    "z": 2000,
+    "model": 6,
+    "angle": 48,
+    "variant": 0
+   },
+   {
+    "x": 2700,
+    "y": 0,
+    "z": 1600,
+    "model": 6,
+    "angle": 68,
+    "variant": 0
+   },
+   {
+    "x": 2800,
+    "y": 0,
+    "z": 1100,
+    "model": 6,
+    "angle": 88,
+    "variant": 0
+   },
+   {
+    "x": 2800,
+    "y": 0,
+    "z": 700,
+    "model": 6,
+    "angle": 90,
+    "variant": 0
    }
   ],
   "supply": 132,
@@ -5698,46 +5698,6 @@ window.DOMINO_EDITOR_STAGES = [
     "fa": 300,
     "fb": 0,
     "val": 150
-   },
-   {
-    "name": "CHANGE MACHINE",
-    "s": 8300,
-    "lat": -70,
-    "prop": 15,
-    "refund": 16,
-    "required": false,
-    "fx": "burst",
-    "icon": [
-     10,
-     30724,
-     220,
-     76,
-     251,
-     107
-    ],
-    "fa": 240,
-    "fb": 3,
-    "val": 120
-   },
-   {
-    "name": "JOYSTICK",
-    "s": 9900,
-    "lat": 40,
-    "prop": 16,
-    "refund": 16,
-    "required": false,
-    "fx": "swing",
-    "icon": [
-     10,
-     30724,
-     4,
-     112,
-     35,
-     143
-    ],
-    "fa": 340,
-    "fb": 8,
-    "val": 120
    }
   ],
   "tiles": [
@@ -6043,7 +6003,165 @@ window.DOMINO_EDITOR_STAGES = [
     124
    ]
   ],
-  "branches": [],
+  "branches": [
+   {
+    "name": "PRIZE CORNER CUT",
+    "side": 1,
+    "points": [
+     [
+      2500,
+      400
+     ],
+     [
+      2050,
+      -50
+     ],
+     [
+      1150,
+      -950
+     ],
+     [
+      1150,
+      -1350
+     ],
+     [
+      550,
+      -1950
+     ],
+     [
+      0,
+      -2200
+     ]
+    ],
+    "fillet": 500,
+    "heights": {
+     "mode": "const",
+     "y": 0
+    },
+    "tricks": [
+     {
+      "name": "CHANGE MACHINE",
+      "s": 1587,
+      "lat": 0,
+      "prop": 15,
+      "refund": 16,
+      "required": false,
+      "fx": "burst",
+      "icon": [
+       10,
+       30724,
+       220,
+       76,
+       251,
+       107
+      ],
+      "fa": 240,
+      "fb": 3,
+      "val": 120
+     }
+    ],
+    "tiles": []
+   },
+   {
+    "name": "HIGH SCORE LOOP",
+    "side": -1,
+    "points": [
+     [
+      500,
+      2200
+     ],
+     [
+      900,
+      2600
+     ],
+     [
+      1300,
+      3000
+     ],
+     [
+      2500,
+      3000
+     ],
+     [
+      3300,
+      2200
+     ],
+     [
+      3300,
+      -2200
+     ],
+     [
+      2500,
+      -3000
+     ],
+     [
+      1300,
+      -3000
+     ],
+     [
+      900,
+      -2600
+     ],
+     [
+      500,
+      -2200
+     ]
+    ],
+    "fillet": 500,
+    "heights": {
+     "mode": "knots",
+     "knots": [
+      [
+       0,
+       0
+      ],
+      [
+       1221,
+       0
+      ],
+      [
+       2849,
+       420
+      ],
+      [
+       7732,
+       420
+      ],
+      [
+       9360,
+       0
+      ],
+      [
+       10581,
+       0
+      ]
+     ]
+    },
+    "tricks": [
+     {
+      "name": "JOYSTICK",
+      "s": 5290,
+      "lat": 0,
+      "prop": 16,
+      "refund": 16,
+      "required": false,
+      "fx": "swing",
+      "icon": [
+       10,
+       30724,
+       4,
+       112,
+       35,
+       143
+      ],
+      "fa": 340,
+      "fb": 8,
+      "val": 120
+     }
+    ],
+    "tiles": []
+   }
+  ],
   "story": "EVERY SCREEN IN THE ARCADE SHOWS THE SAME CHAIN.",
   "rule": {
    "kind": "mirror",
@@ -6525,10 +6643,26 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -2085,
+    "x": -1849,
     "y": 0,
-    "z": 1592,
+    "z": 1509,
     "model": 3,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 1628,
+    "y": 0,
+    "z": 1665,
+    "model": 2,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": 1954,
+    "y": 0,
+    "z": 1560,
+    "model": 4,
     "angle": 0,
     "variant": 0
    },
@@ -6746,6 +6880,22 @@ window.DOMINO_EDITOR_STAGES = [
     "z": 1569,
     "model": 3,
     "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -999,
+    "y": 0,
+    "z": 548,
+    "model": 3,
+    "angle": 122,
+    "variant": 0
+   },
+   {
+    "x": 1013,
+    "y": 0,
+    "z": 548,
+    "model": 3,
+    "angle": 237,
     "variant": 0
    },
    {
@@ -7091,38 +7241,6 @@ window.DOMINO_EDITOR_STAGES = [
     "model": 7,
     "angle": 180,
     "variant": 0
-   },
-   {
-    "x": -2800,
-    "y": 0,
-    "z": 700,
-    "model": 4,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -2400,
-    "y": 0,
-    "z": 700,
-    "model": 7,
-    "angle": 180,
-    "variant": 0
-   },
-   {
-    "x": -1800,
-    "y": 0,
-    "z": 1300,
-    "model": 4,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -1400,
-    "y": 0,
-    "z": 1300,
-    "model": 7,
-    "angle": 0,
-    "variant": 0
    }
   ],
   "supply": 140,
@@ -7266,46 +7384,6 @@ window.DOMINO_EDITOR_STAGES = [
     "fa": 400,
     "fb": 5,
     "val": 150
-   },
-   {
-    "name": "HOT DOG STAND",
-    "s": 9400,
-    "lat": -70,
-    "prop": 17,
-    "refund": 20,
-    "required": false,
-    "fx": "spin",
-    "icon": [
-     8,
-     30724,
-     148,
-     72,
-     179,
-     103
-    ],
-    "fa": 22,
-    "fb": 2,
-    "val": 120
-   },
-   {
-    "name": "LIFEGUARD CHAIR",
-    "s": 11300,
-    "lat": 40,
-    "prop": 18,
-    "refund": 20,
-    "required": false,
-    "fx": "rise",
-    "icon": [
-     8,
-     30724,
-     184,
-     72,
-     215,
-     103
-    ],
-    "fa": 300,
-    "fb": 34,
-    "val": 120
    }
   ],
   "tiles": [
@@ -7420,26 +7498,26 @@ window.DOMINO_EDITOR_STAGES = [
   "branches": [
    {
     "name": "SAND RAMP",
-    "side": 1,
+    "side": -1,
     "points": [
      [
       -1700,
       1000
      ],
      [
-      -1700,
+      -1250,
       1450
      ],
      [
-      -1350,
+      -900,
       1800
      ],
      [
-      1350,
+      900,
       1800
      ],
      [
-      1700,
+      1250,
       1450
      ],
      [
@@ -7456,20 +7534,61 @@ window.DOMINO_EDITOR_STAGES = [
        0
       ],
       [
-       814,
+       708,
        300
       ],
       [
-       2079,
+       1808,
        300
       ],
       [
-       3290,
+       2862,
        0
       ]
      ]
     },
-    "tricks": [],
+    "tricks": [
+     {
+      "name": "HOT DOG STAND",
+      "s": 1256,
+      "lat": 0,
+      "prop": 17,
+      "refund": 20,
+      "required": false,
+      "fx": "spin",
+      "icon": [
+       8,
+       30724,
+       148,
+       72,
+       179,
+       103
+      ],
+      "fa": 22,
+      "fb": 2,
+      "val": 120
+     },
+     {
+      "name": "LIFEGUARD CHAIR",
+      "s": 2669,
+      "lat": 0,
+      "prop": 18,
+      "refund": 20,
+      "required": false,
+      "fx": "rise",
+      "icon": [
+       8,
+       30724,
+       184,
+       72,
+       215,
+       103
+      ],
+      "fa": 300,
+      "fb": 34,
+      "val": 120
+     }
+    ],
     "tiles": []
    }
   ],
@@ -7900,11 +8019,59 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -2031,
+    "x": 1792,
     "y": 0,
-    "z": -1714,
+    "z": -1671,
+    "model": 8,
+    "angle": 359,
+    "variant": 0
+   },
+   {
+    "x": 1452,
+    "y": 0,
+    "z": -1472,
+    "model": 2,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -1210,
+    "y": 0,
+    "z": -1304,
+    "model": 9,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -1540,
+    "y": 0,
+    "z": -1563,
+    "model": 2,
+    "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -1718,
+    "y": 0,
+    "z": -1804,
     "model": 3,
     "angle": 0,
+    "variant": 0
+   },
+   {
+    "x": -1941,
+    "y": 0,
+    "z": -1808,
+    "model": 4,
+    "angle": 10,
+    "variant": 0
+   },
+   {
+    "x": -2146,
+    "y": 0,
+    "z": -1712,
+    "model": 5,
+    "angle": 21,
     "variant": 0
    },
    {
@@ -8404,39 +8571,39 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 1900,
+    "x": 1759,
     "y": 0,
-    "z": -1405,
-    "model": 6,
-    "angle": 50,
-    "variant": 0
-   },
-   {
-    "x": 1582,
-    "y": 0,
-    "z": -1215,
+    "z": -1807,
     "model": 4,
     "angle": 33,
     "variant": 0
    },
    {
-    "x": 1197,
+    "x": 1618,
     "y": 0,
-    "z": -999,
+    "z": -1579,
+    "model": 6,
+    "angle": 51,
+    "variant": 0
+   },
+   {
+    "x": 1167,
+    "y": 0,
+    "z": -1165,
     "model": 8,
+    "angle": 33,
+    "variant": 0
+   },
+   {
+    "x": 736,
+    "y": 0,
+    "z": -1077,
+    "model": 6,
     "angle": 8,
     "variant": 0
    },
    {
-    "x": 907,
-    "y": 0,
-    "z": -1066,
-    "model": 6,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": 684,
+    "x": 455,
     "y": 0,
     "z": -1005,
     "model": 4,
@@ -8444,7 +8611,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 461,
+    "x": 231,
     "y": 0,
     "z": -945,
     "model": 8,
@@ -8452,7 +8619,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 237,
+    "x": 7,
     "y": 0,
     "z": -1024,
     "model": 6,
@@ -8460,7 +8627,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": 14,
+    "x": -218,
     "y": 0,
     "z": -964,
     "model": 4,
@@ -8468,7 +8635,7 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -209,
+    "x": -442,
     "y": 0,
     "z": -1043,
     "model": 8,
@@ -8476,51 +8643,19 @@ window.DOMINO_EDITOR_STAGES = [
     "variant": 0
    },
    {
-    "x": -432,
+    "x": -759,
     "y": 0,
-    "z": -982,
+    "z": -997,
     "model": 6,
-    "angle": 0,
+    "angle": 350,
     "variant": 0
    },
    {
-    "x": -655,
+    "x": -1391,
     "y": 0,
-    "z": -1062,
-    "model": 4,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -879,
-    "y": 0,
-    "z": -1001,
+    "z": -1385,
     "model": 8,
-    "angle": 0,
-    "variant": 0
-   },
-   {
-    "x": -1180,
-    "y": 0,
-    "z": -950,
-    "model": 6,
-    "angle": 352,
-    "variant": 0
-   },
-   {
-    "x": -1577,
-    "y": 0,
-    "z": -1179,
-    "model": 4,
-    "angle": 326,
-    "variant": 0
-   },
-   {
-    "x": -1887,
-    "y": 0,
-    "z": -1376,
-    "model": 8,
-    "angle": 310,
+    "angle": 315,
     "variant": 0
    },
    {
@@ -8665,22 +8800,6 @@ window.DOMINO_EDITOR_STAGES = [
     "z": -1100,
     "model": 7,
     "angle": 289,
-    "variant": 0
-   },
-   {
-    "x": 2900,
-    "y": 0,
-    "z": -1400,
-    "model": 7,
-    "angle": 303,
-    "variant": 0
-   },
-   {
-    "x": 2700,
-    "y": 0,
-    "z": -1600,
-    "model": 7,
-    "angle": 318,
     "variant": 0
    }
   ],
@@ -8845,46 +8964,6 @@ window.DOMINO_EDITOR_STAGES = [
     "fa": 110,
     "fb": 24,
     "val": 200
-   },
-   {
-    "name": "PORTER BELL",
-    "s": 10200,
-    "lat": 40,
-    "prop": 18,
-    "refund": 16,
-    "required": false,
-    "fx": "shake",
-    "icon": [
-     8,
-     30724,
-     40,
-     180,
-     71,
-     211
-    ],
-    "fa": 8,
-    "fb": 5,
-    "val": 100
-   },
-   {
-    "name": "STEAM VENT",
-    "s": 11900,
-    "lat": -40,
-    "prop": 19,
-    "refund": 16,
-    "required": false,
-    "fx": "burst",
-    "icon": [
-     8,
-     30724,
-     76,
-     180,
-     107,
-     211
-    ],
-    "fa": 340,
-    "fb": 2,
-    "val": 100
    }
   ],
   "tiles": [
@@ -9011,19 +9090,19 @@ window.DOMINO_EDITOR_STAGES = [
       -2300
      ],
      [
-      1600,
+      1150,
       -1850
      ],
      [
-      1250,
+      800,
       -1500
      ],
      [
-      -1250,
+      -800,
       -1500
      ],
      [
-      -1600,
+      -1150,
       -1850
      ],
      [
@@ -9040,20 +9119,61 @@ window.DOMINO_EDITOR_STAGES = [
        0
       ],
       [
-       810,
+       700,
        300
       ],
       [
-       2700,
+       2334,
        300
       ],
       [
-       3780,
+       3267,
        0
       ]
      ]
     },
-    "tricks": [],
+    "tricks": [
+     {
+      "name": "PORTER BELL",
+      "s": 1194,
+      "lat": 0,
+      "prop": 18,
+      "refund": 16,
+      "required": false,
+      "fx": "shake",
+      "icon": [
+       8,
+       30724,
+       40,
+       180,
+       71,
+       211
+      ],
+      "fa": 8,
+      "fb": 5,
+      "val": 100
+     },
+     {
+      "name": "STEAM VENT",
+      "s": 2464,
+      "lat": 0,
+      "prop": 19,
+      "refund": 16,
+      "required": false,
+      "fx": "burst",
+      "icon": [
+       8,
+       30724,
+       76,
+       180,
+       107,
+       211
+      ],
+      "fa": 340,
+      "fb": 2,
+      "val": 100
+     }
+    ],
     "tiles": []
    }
   ],

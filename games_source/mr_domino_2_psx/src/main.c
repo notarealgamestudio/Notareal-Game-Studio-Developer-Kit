@@ -550,7 +550,7 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
  *     wipe the line and the tricks, Accel/Decel tiles change his speed for a while.  Speed scores or costs points.
  */
 #define SPACING 100               /* distance between laid dominoes: one 100-unit cell (as measured on the original) */
-#define MAXGAP 180                /* run distance between two neighbouring laid dominoes at which a real gap starts and stops the chain (laying every 8 frames at fast speed is 132, up to about 150 measured with steering; a 15-frame lay pause at fast speed is 247) */
+#define MAXGAP 180                /* run distance between two neighbouring laid dominoes at which a real gap starts and stops the chain (holding lay lays every cell, so a real gap is a cell without a held lay; about 150 measured with steering, a 15-frame pause at fast speed is 247) */
 #define MAXD 512                /* room for a stage stock up to 500 (the editor's limit) and the line in play */
 #define FALL_MAX 900              /* a domino is flat at this lean (of 4096) */
 #define FALL_NEXT 460             /* the next domino starts at this lean: about 7 frames a domino */
@@ -592,7 +592,7 @@ static int ground_y(int s, int lat) { return ground_y_r(route, s, lat); }
  * and checked this domino (a cutscene can knock a row over before the chain head reaches it) */
 typedef struct { int us, uw; short s, lat, x, y, z, a, tilt, state, trick, route, hit; } dom_t;
 static dom_t dom[MAXD];
-static int ndom, chain_i, chain_on, chain_len, chain_tricks, supply, cleared, stam, fast_t, slow_t, drag_t, drag_hold, stall_t, stall_cool, pt_speed, reset_cool, lay_cool;
+static int ndom, chain_i, chain_on, chain_len, chain_tricks, supply, cleared, stam, fast_t, slow_t, drag_t, drag_hold, stall_t, stall_cool, pt_speed, reset_cool;
 enum { ST_TITLE, ST_MENU, ST_OPTIONS, ST_RANKING, ST_HOWTO, ST_SELECT, ST_NUMBER, ST_SPEED, ST_CARD,
        ST_RUN, ST_CHAIN, ST_CUT, ST_RESULT, ST_FAIL, ST_PAUSE, ST_INTRO, ST_SOUND, ST_MEMCARD, ST_ENDING, ST_NAME, ST_NOTICE };
 static int state, timer, frame_no, score, tricks, best, grand, total, fail_reason, menu_i, opt_i, howto_page;
@@ -1226,7 +1226,7 @@ static void start_part(void) {
     route = 0; phase0 = 0; fork_us = 0;
     ndom = 0; chain_i = 0; chain_on = 0; chain_len = 0; chain_tricks = 0; cleared = 0;
     ps16 = 300 << 4; plat = 0; pframe = 0; run_w16 = 0;
-    fast_t = slow_t = drag_t = drag_hold = stall_t = stall_cool = 0; pt_speed = 0; reset_cool = 0; lay_cool = 0;
+    fast_t = slow_t = drag_t = drag_hold = stall_t = stall_cool = 0; pt_speed = 0; reset_cool = 0;
     tilefx = 0; fx_t = 0; lat_v = 0; last_rule_msg = 0;
     banner_t = 0; bump_hint_cool = 0; run_intro_t = 0; memset(tile_hit_t, 0, sizeof tile_hit_t);
     req_done = 0;
@@ -2882,21 +2882,50 @@ static void draw_board_cell(int r, int s, int lat, int mat, int parity) {
     default: break;
     }
 }
+/* a plain curved tile patch between s0 and s1 (no printed detail): used to finish the last open-branch cell so
+ * the branch board reaches its join with no uncovered strip */
+static void draw_board_span(int r, int s0, int s1, int lat, int mat, int parity) {
+    if (mat < 0) mat = 0; if (mat > 10) mat = 10;
+    if (s1 <= s0) return;
+    const bmat_t *m = &BMAT[mat];
+    const unsigned char *tc = (parity & 1) ? m->dark : m->lite;
+    int sm = (s0 + s1) / 2, hs = (s1 - s0) / 2;
+    if (hs < 1) return;
+    int y = ground_y_r(r, sm, lat) + 3;
+    board_quad(r, sm, lat, y, hs, 50, m->seam[0], m->seam[1], m->seam[2], 4);
+    board_quad(r, sm, lat, y, hs, 44, tc[0], tc[1], tc[2], ZB_BAND);
+}
 /* the whole lane board: every lane column (the lane plus one outer ring cell each side, lat = m*100) walked in
  * 100-unit steps along the route.  Each cell is a curved quad between its s and lat edges (draw_board_cell), so
  * the checker strip follows the rounded track smoothly with no gaps, no doubled cells and one clear square per
- * 100-unit step; on a legacy chamfer corner the test is still the diagonal cell row. */
+ * 100-unit step; on a legacy chamfer corner the test is still the diagonal cell row.  Branches are drawn first
+ * and the main loop last, so the main loop's full 100-unit cell owns each fork/join cell; every open branch
+ * cell covers its part of the branch and a short end cap finishes any remainder up to the join. */
 static void draw_board(void) {
-    for (int r = 0; r <= cp->nbr; r++) {
-        int L = route_len(r);
-        if (L < 100) continue;
-        int hw = cp->lane > 60 && cp->lane < LAT_MAX - 40 ? cp->lane : LANE_DEF;
-        int nc = hw / 100 + 1; if (nc < 2) nc = 2; if (nc > 4) nc = 4;   /* lane columns + the outer ring cell */
-        for (int m = -nc; m <= nc; m++) {
-            for (int s = 0; s < L - 50; s += 100) {
-                int x, z, a; track_pos_r(r, s, m * 100, &x, &z, &a);
-                if (!visible(x, z, 90)) continue;
-                draw_board_cell(r, s, m * 100, board_mat(r, s, L), (s / 100 + m) & 1);
+    for (int pass = 0; pass < 2; pass++) {
+        int r0 = pass == 0 ? 1 : 0, r1 = pass == 0 ? cp->nbr : 0;
+        for (int r = r0; r <= r1; r++) {
+            int L = route_len(r);
+            if (L < 100) continue;
+            int hw = cp->lane > 60 && cp->lane < LAT_MAX - 40 ? cp->lane : LANE_DEF;
+            int nc = hw / 100 + 1; if (nc < 2) nc = 2; if (nc > 4) nc = 4;   /* lane columns + the outer ring cell */
+            for (int m = -nc; m <= nc; m++) {
+                int last_s = 0;
+                for (int s = 0; s < L; s += 100) {
+                    int x, z, a; track_pos_r(r, s, m * 100, &x, &z, &a);
+                    last_s = s;
+                    if (!visible(x, z, 90)) continue;
+                    draw_board_cell(r, s, m * 100, board_mat(r, s, L), (s / 100 + m) & 1);
+                }
+                if (r > 0) {
+                    int e = last_s + 50;
+                    if (e < L) {
+                        int cx, cz, ca, sm = (e + L) / 2;
+                        track_pos_r(r, sm, m * 100, &cx, &cz, &ca);
+                        if (visible(cx, cz, 90))
+                            draw_board_span(r, e, L, m * 100, board_mat(r, last_s, L), (last_s / 100 + m) & 1);
+                    }
+                }
             }
         }
     }

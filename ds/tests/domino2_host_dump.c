@@ -213,7 +213,7 @@ static int lay_main_pads(void) {
             reel_t = 0; stall_t = 0; tilefx = 0; drag_t = 0; fast_t = 0; slow_t = 0;
             route = 0; fork_us = 0; plat = gad[best].lat - RAIL_OFF;
             ps16 = (gad[best].s - 12 - k * 18) << 4;
-            lay_cool = 0; step(PAD_CROSS, 2);
+            step(PAD_CROSS, 2);
         }
     }
     return n;
@@ -290,7 +290,7 @@ static int free_s_in(int lo, int hi) {
 static void warp_stage(int s) {
     load_stage(s); reset_level(); state = ST_RUN; timer = 0; route = 0; fork_us = 0;
     reel_t = 0; stall_t = 0; tilefx = 0; drag_t = 0; fast_t = 0; slow_t = 0;
-    ps16 = 0; plat = 0; stam = STAM_MAX; lay_cool = 0;
+    ps16 = 0; plat = 0; stam = STAM_MAX;
 }
 
 int main(int argc, char **argv) {
@@ -775,7 +775,7 @@ int main(int argc, char **argv) {
         reel_t = 0; stall_t = 0; tilefx = 0; drag_t = 0; fast_t = 0; slow_t = 0; route = 0; fork_us = 0;
         plat = gad[g].lat - RAIL_OFF;
         ps16 = (gad[g].s - 300) << 4;
-        lay_cool = 0; step(PAD_CROSS, 1); step(0, 2);
+        step(PAD_CROSS, 1); step(0, 2);
         chk(ndom == 1 && !gad[g].armed, "pad cell rule: a domino before the pad cell does not set the pad");
         { dom_t t; int ta; memset(&t, 0, sizeof t); t.route = (short)gad[g].route; t.s = (short)gad[g].s;
           t.lat = gad[g].lat + 300; board_cell_r(t.route, t.s, t.lat, &t.x, &t.z, &ta); t.state = 0;
@@ -783,7 +783,7 @@ int main(int argc, char **argv) {
           t.lat = gad[g].lat; chk(trick_at(&t) == g, "pad cell rule: a domino in the pad cell reaches the pad"); }
         plat = gad[g].lat - RAIL_OFF;
         ps16 = (gad[g].s - 12) << 4;
-        lay_cool = 0; step(PAD_CROSS, 1); step(0, 2);
+        step(PAD_CROSS, 1); step(0, 2);
         chk(ndom == 2 && gad[g].armed, "pad cell rule: a domino standing in the pad cell sets the pad");
         chk(gad[g].fired == 0 && tricks == 0, "pad cell rule: a set pad waits for a falling domino to reach its cell");
     }
@@ -904,7 +904,7 @@ int main(int argc, char **argv) {
             for (p = 0; p < 2; p++) {
                 reel_t = stall_t = tilefx = 0; plat = gad[idx[p]].lat - RAIL_OFF;
                 ps16 = (gad[idx[p]].s - 12) << 4;
-                lay_cool = 0; step(PAD_CROSS, 2);
+                step(PAD_CROSS, 2);
             }
             chk(gad[idx[0]].armed && gad[idx[1]].armed, "a domino laid on each flashing pad arms its trick");
             {
@@ -1028,16 +1028,16 @@ int main(int argc, char **argv) {
                         if (L % 100 != 0) nc_bad++;                    /* whole cells tile the loop with no seam */
                     }
                     int px = 0, pz = 0, have = 0;
-                    for (int a = 0; a < L - 50; a += 100) {
+                    for (int a = 0; a < L; a += 100) {
                         int ns = r > 0 ? (a + 100 >= L ? L - 1 : a + 100) : wrap_r(r, a + 100);
                         int x0, z0, a0, x1, z1, a1, tx, tz, ta;
                         board_cell_r(r, a, 0, &x0, &z0, &a0);
                         board_cell_r(r, ns, 0, &x1, &z1, &a1);
                         track_pos_r(r, a, 0, &tx, &tz, &ta);
                         rows++;
+                        /* every cell centre (branch fork and join cells too) follows the curve exactly */
+                        if (x0 != tx || z0 != tz) bad++;
                         if (r == 0 || (a >= 100 && a <= L - 200)) {
-                            /* the cell centre follows the curve exactly (no snap to a world grid) */
-                            if (x0 != tx || z0 != tz) bad++;
                             int dx = x1 - x0, dz = z1 - z0, d2 = dx * dx + dz * dz;
                             if (d2 < 90 * 90 || d2 > 110 * 110) stepbad++;     /* one 100-unit cell step */
                             int da = ((a1 - a0 + 2048) & 4095) - 2048; if (da < 0) da = -da;
@@ -1091,6 +1091,28 @@ int main(int argc, char **argv) {
         }
     }
 
+    /* branch boards: cells are drawn at s = 0, 100, ... while s < L; the last cell plus the end cap
+     * (draw_board_span from last+50 to L) must close the branch with no gap wider than one half cell */
+    {
+        int badcov = 0, nbrd = 0;
+        for (int s = 0; s < NSTAGE; s++) {
+            load_stage(s); reset_level();
+            for (int p = 0; p < STAGES[s].nparts; p++) {
+                if (p > 0) { part = p; start_part(); }
+                for (int r = 1; r <= cp->nbr; r++) {
+                    int L = route_len(r), last = 0, cnt = 0, first = -1, cover, rem;
+                    if (L < 100) continue;
+                    nbrd++;
+                    for (int a = 0; a < L; a += 100) { if (first < 0) first = a; last = a; cnt++; }
+                    cover = last + 50; if (cover > L) cover = L;
+                    rem = L - cover;
+                    if (first != 0 || cnt < 2 || last >= L || rem < 0 || rem > 50) badcov++;
+                }
+            }
+        }
+        chk(nbrd >= 4 && badcov == 0, "every open branch board covers its whole length to the join (cells run from the fork to the last cell and the end cap closes the rest, at most half a cell)");
+    }
+
     /* ---- 13f. smooth loop turns: all tracks are rounded (no 45-degree corner chamfer tables).  The heading
      * turns a small amount every 32-unit sample while running a loop (the old chamfer snapped 45 degrees in one
      * sample), the loop closes on one full turn, branches fork and join smoothly, and Dom runs through the Quick
@@ -1137,7 +1159,7 @@ int main(int argc, char **argv) {
         chk(loops >= 10 && bad == 0, "every loop and branch is a rounded track with no corner chamfer table, and every loop length is a multiple of 100");
         chk(netbad == 0 && smoothbad == 0 && openbad == 0, "the rounded loops turn smoothly: each 32-unit loop sample turns at most 9 degrees (branches at most 12), every loop closes on one full turn, and branches fork and join with no sideways jump");
         load_stage(0); reset_level(); state = ST_RUN; timer = 0; drag_t = fast_t = slow_t = stall_t = reel_t = tilefx = 0;
-        ps16 = 3000 << 4; plat = -200; lay_cool = 0; route = 0; fork_us = 0;
+        ps16 = 3000 << 4; plat = -200; route = 0; fork_us = 0;
         {
             int f, px = 0, pz = 0, pa = 0, have = 0, maxstep = 0, maxda = 0, sharpf = 0, reached = 0, turned = 0;
             for (f = 0; f < 240 && state == ST_RUN; f++) {
@@ -1243,7 +1265,7 @@ int main(int argc, char **argv) {
      * passes, and checks the laid row is exactly that run of consecutive cells. ---- */
     {
         load_stage(0); reset_level(); state = ST_RUN; timer = 0; route = 0; fork_us = 0; plat = 0;
-        drag_t = fast_t = slow_t = stall_t = reel_t = tilefx = 0; obs_active = 0; obs_hold = 1; lay_cool = 0;
+        drag_t = fast_t = slow_t = stall_t = reel_t = tilefx = 0; obs_active = 0; obs_hold = 1;
         supply = 4000; ndom = 0;
         ps16 = 11500 << 4;
         int f, cells[64], ncell = 0, lastcs = -1, skips = 0, laybad = 0, maxstep = 0, pxs = cur_s(PS);
@@ -1498,7 +1520,7 @@ int main(int argc, char **argv) {
         step(PAD_CROSS, 1);
         chk(ndom == 1, "a single domino is laid on the course before the hint");
         ps16 = (tiles[hi].s - 10) << 4; plat = tiles[hi].lat - RAIL_OFF;   /* the domino lands on the hint cell */
-        lay_cool = 0; step(PAD_SQUARE, 1);
+        step(PAD_SQUARE, 1);
         { char hb[200]; sprintf(hb, "the second domino stands on the hint tile, far ahead (ndom=%d d1 s=%d lat=%d hi=%d ts=%d tlat=%d at=%d)", ndom, ndom > 1 ? dom[1].s : 0, ndom > 1 ? dom[1].lat : 0, hi, tiles[hi].s, tiles[hi].lat, ndom > 1 ? hint_at_dom(&dom[1]) : -9);
           chk(ndom == 2 && hint_at_dom(&dom[1]) == hi, hb); }
         ps16 = (tiles[hi].s - 4000) << 4; plat = dom[0].lat - RAIL_OFF;
@@ -2337,9 +2359,9 @@ int main(int argc, char **argv) {
         /* RULE_CONVEYOR (Domino Factory): the belt carries Dom at 125% speed and lands a new domino one cell on */
         warp_stage(6);
         { int m0, mv;
-          ps16 = (cp->rs + 400) << 4; plat = 0; drag_t = 0; lay_cool = 0; step(0, 1); m0 = ps16; step(0, 8); mv = (ps16 - m0) / 8;
+          ps16 = (cp->rs + 400) << 4; plat = 0; drag_t = 0; step(0, 1); m0 = ps16; step(0, 8); mv = (ps16 - m0) / 8;
           chk(last_rule_msg == 4 && mv == 150, "RULE_CONVEYOR: on the belt Dom runs at 125% speed");
-          warp_stage(6); ps16 = (cp->rs + 400) << 4; plat = 0; drag_t = 0; lay_cool = 0; step(PAD_CROSS, 1);
+          warp_stage(6); ps16 = (cp->rs + 400) << 4; plat = 0; drag_t = 0; step(PAD_CROSS, 1);
           chk(ndom == 1 && last_rule_msg == 4 && dom[0].s == wrap_r(0, cell_s(cur_s(PS)) + CELL),
               "RULE_CONVEYOR: a domino laid on the moving belt lands one cell further on"); }
         /* RULE_PLAYROOM (BATTLEFIELD): a toy dart volley sweeps one lane every 520 frames and only rebounds Dom */

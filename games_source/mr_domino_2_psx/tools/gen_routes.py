@@ -58,7 +58,7 @@ def _grect(x0, z0, x1, z1, start_x, lane=220):
 ROUND_LOOPS = {
     (1, 0): {"kind": "rounded_rect", "rect": [-2400, -1900, 2400, 1900], "r": 1640, "start_x": 0, "lane": 220, "heights": {"mode": "const", "y": 0}},
     (2, 0): {"kind": "rounded_rect", "rect": [-2500, -1800, 2500, 1800], "r": 1183, "start_x": -1100, "lane": 220, "heights": {"mode": "const", "y": 0}},
-    (3, 0): {"kind": "waypoints", "points": [[-1000, 2200], [2700, 2200], [2700, 300], [500, 300], [500, -2600], [-2700, -2600], [-2700, 2200]], "fillet": 470, "lane": 220, "heights": {"mode": "const", "y": 0}},
+    (3, 0): {"kind": "rounded_rect", "rect": [-3000, -2000, 3000, 2000], "r": 500, "start_x": -1000, "lane": 220, "heights": {"mode": "const", "y": 0}},
     (4, 0): {"kind": "rounded_rect", "rect": [-2500, -2200, 2500, 2200], "r": 1183, "start_x": -1000, "lane": 220, "heights": {"mode": "const", "y": 0}},
     (5, 0): {"kind": "rounded_rect", "rect": [-4300, -1000, 4300, 1000], "r": 717, "start_x": -2200, "lane": 220, "heights": {"mode": "const", "y": 0}},
     (6, 0): {"kind": "rounded_rect", "rect": [-3400, -2300, 3400, 2300], "r": 1649, "start_x": -1600, "lane": 220, "heights": {"mode": "const", "y": 0}},

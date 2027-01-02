@@ -324,7 +324,7 @@ void interior_run(u16 *subfb, int player)
         glMatrixMode(GL_MODELVIEW);
         glLoadIdentity();
         gluLookAt(px * 0.6f * SC, 5.0f * SC, (pz * 0.5f + 6.5f) * SC, px * 0.6f * SC, 1.2f * SC, (pz * 0.5f - 0.5f) * SC, 0, 1, 0);
-        glCallList(dl_room);
+        dl_draw(dl_room);
         if (unlocks[UN_SQUID]) {                                             // the comic rack by the help desk
             glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(4)); glBindTexture(0, 0);
             glPushMatrix(); glTranslatef(5.6f * SC, 0, 4.0f * SC); glRotateY(-20);
@@ -340,7 +340,7 @@ void interior_run(u16 *subfb, int player)
             glPushMatrix();
             glTranslatef(CABS[c].x * SC, 0, CABS[c].z * SC);
             glRotateY(CABS[c].yaw);
-            glCallList(dl_cab[c]);
+            dl_draw(dl_cab[c]);
             glPopMatrix(1);
         }
         lights_on();

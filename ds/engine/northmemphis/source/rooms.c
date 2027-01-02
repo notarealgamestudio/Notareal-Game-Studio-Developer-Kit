@@ -2028,7 +2028,7 @@ void room_run(u16 *sub, int player, int id, const char *label)
         glMatrixMode(GL_MODELVIEW); glLoadIdentity();
         float cz = pz * 0.5f, cy = 4.4f + r->d * 0.12f;
         gluLookAt(px * 0.6f * SC, cy * SC, (cz + 4.6f + r->d * 0.22f) * SC, px * 0.6f * SC, 1.0f * SC, (cz - 0.8f) * SC, 0, 1, 0);
-        glCallList(dl_room);
+        dl_draw(dl_room);
         lights_on();
         Pose p; memset(&p, 0, sizeof p);
         float s = sinf(walk), amp = speed > 0 ? 1.0f : 0;

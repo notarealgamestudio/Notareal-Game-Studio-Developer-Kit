@@ -293,7 +293,9 @@ void rec_begin(void) { g_rec = cur_pool + *cur_used; g_reclen = 1; g_trunc = 0; 
 const u32 *rec_end(void)
 {
     const u32 *l = empty_dl;
-    if (!g_trunc && g_room > 0) { g_rec[0] = g_reclen - 1; l = g_rec; *cur_used += g_reclen; }
+    /* A list with no commands would have list[0] == 0, the same 0-count DMA hazard as { 0 }, so an
+     * empty recording gets the no-op list too. */
+    if (!g_trunc && g_room > 0 && g_reclen > 1) { g_rec[0] = g_reclen - 1; l = g_rec; *cur_used += g_reclen; }
     g_rec = NULL; g_trunc = 0; g_room = 0;
     return l;
 }
@@ -326,7 +328,7 @@ void build_arena(void)
 void draw_scene(void)
 {
     if (!arena_dl) build_arena();
-    glCallList(arena_dl);
+    dl_draw(arena_dl);
     draw_flashes();
 }
 

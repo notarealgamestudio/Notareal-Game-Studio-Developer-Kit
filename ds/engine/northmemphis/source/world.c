@@ -49,14 +49,22 @@ int night_dim = 168;   /* MS-15: deeper night with a cold blue lift under the so
 /* The player of North Memphis: one original look, built with the same face painter the town uses (caw.c).
  * st_style (0..2) is changed at the barbers and rebuilt on the next frame. */
 static Look player_body; static int player_body_ok, player_body_style = -1, player_body_suit = -1;
+/* The street player body records into its own small pool. A haircut or the pimp suit rebuilds the body;
+ * resetting this pool returns the old lists instead of growing the shared display-list pool on every
+ * change, and the old 32x32 face texture is deleted so VRAM does not grow either. */
+static u32 player_pool[8000];
 const Look *player_look(void)
 {
     if (st_style < 0 || st_style > 2) st_style = 0;
     if (!player_body_ok || player_body_style != st_style || player_body_suit != pimp_suit) {
+        int oldtex = player_body.faceTex;
+        rec_pool(player_pool, REC_WORDS(player_pool));
         if (pimp_suit) npc_look(&player_body, 0, 6, HAIR_SHORT, 0, 1, 0, 4, 4, 4, 1.02f, 1.0f);        // the crew's gift: sharp black suit
         else if (st_style == 0) npc_look(&player_body, 0, 6, HAIR_SHORT, 0, 1, 0, 4, 1, 5, 1.0f, 1.0f);   // a Black kid from North Memphis: black tee, jeans, white shoes
         else if (st_style == 1) npc_look(&player_body, 0, 7, HAIR_CURLY, 0, 1, 1, 9, 5, 5, 1.0f, 1.0f);  // curls, beard, hoodie, dark jeans
         else npc_look(&player_body, 0, 6, HAIR_BALD, 0, 1, 0, 2, 6, 5, 1.0f, 1.0f);                   // shaved head, jersey, black jeans
+        rec_pool(NULL, 0);
+        if (oldtex) glDeleteTextures(1, &oldtex);
         player_body_style = st_style;
         player_body_suit = pimp_suit;
         player_body_ok = 1;
@@ -3295,11 +3303,11 @@ void town_intro_draw(int t, int total)
     for (int i = 0; i < nn; i++) npc_update(&N[i], i, px, pz);
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
     gluLookAt(camx * SC, camh * SC, camz * SC, tx * SC, ty * SC, tz * SC, 0, 1, 0);
-    for (int q = 0; q < 4; q++) { glPushMatrix(); glTranslatef(QC[q][0] * SC, 0, QC[q][1] * SC); glCallList(dl_ground[q]); glPopMatrix(1); }
+    for (int q = 0; q < 4; q++) { glPushMatrix(); glTranslatef(QC[q][0] * SC, 0, QC[q][1] * SC); dl_draw(dl_ground[q]); glPopMatrix(1); }
     for (int i = 0; i < dd->nb; i++) {
         const Bldg *b = &dd->b[i];
         float bx = (b->x0 + b->x1) * 0.5f, bz = (b->z0 + b->z1) * 0.5f;
-        glPushMatrix(); glTranslatef(bx * SC, 0, bz * SC); glCallList(dl_bldg[i]); glPopMatrix(1);
+        glPushMatrix(); glTranslatef(bx * SC, 0, bz * SC); dl_draw(dl_bldg[i]); glPopMatrix(1);
     }
     lights_on();
     Pose pp;
@@ -3990,7 +3998,7 @@ void world_run(u16 *subfb, int player)
             float c0 = (qx0 - camx) * scy + (qz0 - camz) * ccy, c1 = (qx1 - camx) * scy + (qz0 - camz) * ccy;
             float c2 = (qx0 - camx) * scy + (qz1 - camz) * ccy, c3 = (qx1 - camx) * scy + (qz1 - camz) * ccy;
             if (c0 < -12.0f && c1 < -12.0f && c2 < -12.0f && c3 < -12.0f) continue;   /* behind the camera */
-            glPushMatrix(); glTranslatef(QC[q][0] * SC, 0, QC[q][1] * SC); glCallList(dl_ground[q]); glPopMatrix(1);
+            glPushMatrix(); glTranslatef(QC[q][0] * SC, 0, QC[q][1] * SC); dl_draw(dl_ground[q]); glPopMatrix(1);
         }
         for (int i = 0; i < dd->nb; i++) {
             const Bldg *b = &dd->b[i];
@@ -3998,7 +4006,7 @@ void world_run(u16 *subfb, int player)
             if ((bx - px) * (bx - px) + (bz - pz) * (bz - pz) > 1024.0f) continue;
             { float bw = (b->x1 - b->x0) * 0.5f, bd = (b->z1 - b->z0) * 0.5f;
               if (!in_view(bx - camx, bz - camz, scy, ccy, (bw > bd ? bw : bd) + 1.5f)) continue; }
-            glPushMatrix(); glTranslatef(bx * SC, 0, bz * SC); glCallList(dl_bldg[i]); glPopMatrix(1);
+            glPushMatrix(); glTranslatef(bx * SC, 0, bz * SC); dl_draw(dl_bldg[i]); glPopMatrix(1);
         }
         lights_on();
         street_draw_world(px, pz, camx, camz, scy, ccy);
@@ -4164,7 +4172,7 @@ static void north_title_ui(u16 *fb, int t)
     draw_text_c(fb, font_ui_bin, 128, 88, "THE TAPES ARE STILL PLAYING", RGB15(21, 17, 12));
     north_title_cassette(fb, t);
     if ((t >> 5) & 1) draw_text_c(fb, font_ui_bin, 128, 160, "PRESS START OR A", RGB15(31, 26, 8));
-    draw_text_c(fb, font_ui_bin, 128, 177, "NOTAREAL GAME STUDIO  MS-34D", RGB15(14, 14, 18));
+    draw_text_c(fb, font_ui_bin, 128, 177, "NOTAREAL GAME STUDIO  MS-34E", RGB15(14, 14, 18));
 }
 
 /* ---- the opening film: a five-beat crime film on SIGIL TAPE 01 ------------------------------------------
@@ -4278,13 +4286,13 @@ static void north_shot_draw(float camx, float camy, float camz, float tx, float 
 {
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
     gluLookAt(camx * SC, camy * SC, camz * SC, tx * SC, ty * SC, tz * SC, 0, 1, 0);
-    for (int q = 0; q < 4; q++) { glPushMatrix(); glTranslatef(QC[q][0] * SC, 0, QC[q][1] * SC); glCallList(dl_ground[q]); glPopMatrix(1); }
+    for (int q = 0; q < 4; q++) { glPushMatrix(); glTranslatef(QC[q][0] * SC, 0, QC[q][1] * SC); dl_draw(dl_ground[q]); glPopMatrix(1); }
     for (int i = 0; i < dd->nb; i++) {
         const Bldg *b = &dd->b[i];
         float bx = (b->x0 + b->x1) * 0.5f, bz = (b->z0 + b->z1) * 0.5f;
         float dx = bx - camx, dz = bz - camz;
         if (dx * dx + dz * dz > 1900.0f) continue;
-        glPushMatrix(); glTranslatef(bx * SC, 0, bz * SC); glCallList(dl_bldg[i]); glPopMatrix(1);
+        glPushMatrix(); glTranslatef(bx * SC, 0, bz * SC); dl_draw(dl_bldg[i]); glPopMatrix(1);
     }
     lights_on();
     { const Look *me = player_look(); Pose pp; walk_pose_simple(&pp, walking ? t * 0.2f : 0.0f, walking ? 0.05f : 0.0f, 0);
@@ -4544,13 +4552,13 @@ static void film_scene2(int t, int len)
     car.x = carx; car.z = -1.4f; car.a = 90.0f; car.speed = 0.05f; car_col = 0; car_kind = 0; body_roll = 0; crash_t = 0;
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
     gluLookAt(cx * SC, 1.43f * SC, 9.0f * SC, (cx + 0.9f) * SC, 1.08f * SC, -0.6f * SC, 0, 1, 0);
-    for (int q = 0; q < 4; q++) { glPushMatrix(); glTranslatef(QC[q][0] * SC, 0, QC[q][1] * SC); glCallList(dl_ground[q]); glPopMatrix(1); }
+    for (int q = 0; q < 4; q++) { glPushMatrix(); glTranslatef(QC[q][0] * SC, 0, QC[q][1] * SC); dl_draw(dl_ground[q]); glPopMatrix(1); }
     for (int i = 0; i < dd->nb; i++) {
         const Bldg *b = &dd->b[i];
         float bx = (b->x0 + b->x1) * 0.5f, bz = (b->z0 + b->z1) * 0.5f;
         float dx = bx - cx, dz = bz - 1.0f;
         if (dx * dx + dz * dz > 2000.0f) continue;
-        glPushMatrix(); glTranslatef(bx * SC, 0, bz * SC); glCallList(dl_bldg[i]); glPopMatrix(1);
+        glPushMatrix(); glTranslatef(bx * SC, 0, bz * SC); dl_draw(dl_bldg[i]); glPopMatrix(1);
     }
     lights_on();
     /* the two on the corner */
@@ -4681,13 +4689,13 @@ static void film_scene4(int t, int len)
     (void)len;
     glMatrixMode(GL_MODELVIEW); glLoadIdentity();
     gluLookAt(cx * SC, 1.36f * SC, cz * SC, 0.0f * SC, 1.15f * SC, (gz - 0.15f) * SC, 0, 1, 0);
-    for (int q = 0; q < 4; q++) { glPushMatrix(); glTranslatef(QC[q][0] * SC, 0, QC[q][1] * SC); glCallList(dl_ground[q]); glPopMatrix(1); }
+    for (int q = 0; q < 4; q++) { glPushMatrix(); glTranslatef(QC[q][0] * SC, 0, QC[q][1] * SC); dl_draw(dl_ground[q]); glPopMatrix(1); }
     for (int i = 0; i < dd->nb; i++) {
         const Bldg *b = &dd->b[i];
         float bx = (b->x0 + b->x1) * 0.5f, bz = (b->z0 + b->z1) * 0.5f;
         float dx = bx - 0.0f, dz = bz - 2.0f;
         if (dx * dx + dz * dz > 2300.0f) continue;
-        glPushMatrix(); glTranslatef(bx * SC, 0, bz * SC); glCallList(dl_bldg[i]); glPopMatrix(1);
+        glPushMatrix(); glTranslatef(bx * SC, 0, bz * SC); dl_draw(dl_bldg[i]); glPopMatrix(1);
     }
     lights_on();
     for (int i = 0; i < 6; i++) {

@@ -983,7 +983,7 @@ static void render(void)
     glMatrixMode(GL_MODELVIEW);
     glLoadIdentity();
     gluLookAt(camx * SC, camy * SC, camz * SC, lookx * SC, looky * SC, lookz * SC, 0, 1, 0);
-    if (loc == LOC_RING) draw_scene(); else glCallList(dl_back);
+    if (loc == LOC_RING) draw_scene(); else dl_draw(dl_back);
     lights_on();
     for (int i = 0; i < 4; i++) {
         Actor *a = &A[i];

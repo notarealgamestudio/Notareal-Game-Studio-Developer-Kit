@@ -554,7 +554,7 @@ static void skate_draw(void)
     float ey = vert ? (sy * 0.85f + 3.6f) : (sy * 0.6f + 3.2f);
     float ty = vert ? (sy * 0.85f + 0.9f) : (sy * 0.7f + 1.0f);
     gluLookAt((sx - fx * camd) * SC, ey * SC, (sz - fz * camd) * SC, sx * SC, ty * SC, sz * SC, 0, 1, 0);
-    glCallList(big && dl_wh ? dl_wh : dl_park);
+    dl_draw(big && dl_wh ? dl_wh : dl_park);
     glPolyFmt(POLY_ALPHA(31) | POLY_CULL_NONE | POLY_ID(4)); glBindTexture(0, 0);
     for (int i = 0; i < 7; i++) if (!((letters >> i) & 1)) {
         float b = sinf(frame * 0.1f + i) * 0.15f;
@@ -1530,7 +1530,7 @@ void house_run(u16 *subfb, int player)
         if (dx || dz) redraw = (frame & 7) == 0;
         glMatrixMode(GL_MODELVIEW); glLoadIdentity();
         gluLookAt(px * 0.5f * SC, 3.6f * SC, (pz * 0.4f + 5.4f) * SC, px * 0.5f * SC, 1.0f * SC, (pz * 0.4f - 0.6f) * SC, 0, 1, 0);
-        glCallList(dl_room);
+        dl_draw(dl_room);
         lights_on();
         Pose p; memset(&p, 0, sizeof p);
         float s = sinf(walk), amp = speed > 0 ? 1.0f : 0;

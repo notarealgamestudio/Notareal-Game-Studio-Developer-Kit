@@ -84,6 +84,11 @@ void rec_pool(u32 *buf, u32 words);   // words = size of buf; NULL = back to the
 // Measured worst case is South Farm at 9581 words; 16000 leaves room for the open card shop too.
 extern u32 town_geom_pool[16000];
 const u32 *rec_end(void);
+/* Draw one recorded list. A NULL pointer or a list with no commands (list[0] == 0) is skipped: glCallList()
+ * sends a DMA whose length is list[0], and on real DS hardware a DMA word count of 0 moves 0x200000 words
+ * (GBATEK), which floods the geometry FIFO and locks the 3D engine. Every glCallList() in the game goes
+ * through here. */
+static inline void dl_draw(const u32 *l) { if (l && l[0]) glCallList(l); }
 
 extern int tMat, tApron, tCrowd, tFloor, tTron;
 extern u32 frame;

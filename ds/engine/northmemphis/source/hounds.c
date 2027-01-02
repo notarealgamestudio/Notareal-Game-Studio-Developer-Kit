@@ -263,7 +263,7 @@ void hounds_draw(int attract)
     glLoadIdentity();
     float cxp = attract ? sinf(frame * 0.004f) * 6 : px, czp = attract ? cosf(frame * 0.004f) * 4 : pz;
     gluLookAt(cxp * SC, 8.0f * SC, (czp + 6.5f) * SC, cxp * SC, 0.5f * SC, (czp - 0.5f) * SC, 0, 1, 0);
-    glCallList(dl_site);
+    dl_draw(dl_site);
     lights_on();
     if (!attract && (iframes == 0 || (frame & 2))) {
         Pose p; memset(&p, 0, sizeof p);

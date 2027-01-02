@@ -277,10 +277,10 @@ static void arm(const Look *lk, const u32 *const *dl, int side, const Pose *p)
     tr(sx * lk->build, 0.47f, 0);
     glRotateZ(side ? -p->roll[side] : p->roll[side]);
     glRotateX(-p->sh[side]);
-    glCallList(dl[DL_UPPER]);
+    dl_draw(dl[DL_UPPER]);
     tr(0, -0.30f, 0);
     glRotateX(-p->el[side]);
-    glCallList(dl[DL_FORE]);
+    dl_draw(dl[DL_FORE]);
     glPopMatrix(1);
 }
 
@@ -291,10 +291,10 @@ static void leg(const Look *lk, const u32 *const *dl, int side, const Pose *p)
     tr(sx * lk->build, -0.08f, 0);
     glRotateZ(side ? -p->hroll[side] : p->hroll[side]);
     glRotateX(-p->hip[side]);
-    glCallList(dl[DL_THIGH]);
+    dl_draw(dl[DL_THIGH]);
     tr(0, -0.44f, 0);
     glRotateX(p->kn[side]);
-    glCallList(dl[DL_SHIN]);
+    dl_draw(dl[DL_SHIN]);
     glPopMatrix(1);
 }
 
@@ -397,20 +397,20 @@ void draw_wrestler(const Look *lk, float x, float z, float yaw, const Pose *p, i
     glRotateY(p->hipy);
     glRotateX(p->body);
     glScalef(h, h, h);
-    glCallList(dl[DL_PELVIS]);
+    dl_draw(dl[DL_PELVIS]);
     leg(lk, dl, 0, p);
     leg(lk, dl, 1, p);
     glPushMatrix();
     tr(0, 0.06f, 0);
     glRotateY(p->twist);
     glRotateX(p->torso);
-    glCallList(dl[DL_TORSO]);
+    dl_draw(dl[DL_TORSO]);
     arm(lk, dl, 0, p);
     arm(lk, dl, 1, p);
     glPushMatrix();
     tr(0, 0.60f, 0.005f);
     glRotateX(p->head);
-    glCallList(dl[DL_HEAD]);
+    dl_draw(dl[DL_HEAD]);
     glPopMatrix(1);
     glPopMatrix(1);
     glPopMatrix(1);
